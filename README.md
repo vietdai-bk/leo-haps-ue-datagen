@@ -156,6 +156,31 @@ Dung lượng tăng theo thời lượng × số UE: khoảng 1.1 GB Parquet (ho
 | `rst.py` | RST có xử lý censored; phân biệt nhìn thấy và khả dụng; hỗ trợ UE di chuyển |
 | `build_dataset.py` | ghép dữ liệu, validation, biểu đồ, dòng lệnh |
 | `viz.py` | hình động bầu trời nhìn từ HAPS, UE di chuyển, quỹ đạo 3D (plotly), timeline khả dụng. `greedy_selection` là một chính sách chọn vệ tinh **chỉ để minh họa** |
+| `v3/` | bộ sinh **episode cho DRL / SCA** (xem mục dưới) |
+
+## v3: episode cho DRL / SCA (`leo_haps_ue_datagen/v3/`)
+
+Mỗi đại lượng là một module riêng `v3/parameters/<kind>/<name>.py` (225 module: `config`, `data`, `runtime`),
+khai báo trong `v3/parameter_registry.json` (ký hiệu, đơn vị, shape, công thức, phụ thuộc). `v3/context.py` tính
+lười theo đồ thị phụ thuộc với seed ổn định. So với bảng dữ liệu ở trên, v3 thêm: beamforming UPA 16×16 (CSI phức),
+3 lớp UE (critical / important / normal) có trọng số QoE, thời tiết clear / rain / storm, sensing chiếm công suất HAPS,
+và reward = QoE − λ_D·thiếu hụt − λ_H·handover. Mô hình FSO, RST và chuyển động UE dùng lại code của repo này.
+
+```bash
+# quỹ đạo tổng hợp (mặc định), 2 profile: research_ku | repo_2ghz
+python -m leo_haps_ue_datagen.v3.build --profile research_ku --out output/v3 --split train=30,validation=5,test=5
+# quỹ đạo Starlink thật: mỗi episode một cửa sổ thời gian liên tiếp, chọn S vệ tinh nhìn thấy HAPS lâu nhất
+python -m leo_haps_ue_datagen.v3.build --tle data/STARLINK_20250810.txt --start 2025-08-10T06:00:00 --out output/v3_tle
+# một tham số
+python leo_haps_ue_datagen/v3/parameters/data/bh_capacity_bps.py --profile repo_2ghz --scenario rain
+# kiểm tra code khớp registry (+ nhiễu loạn từng field config)
+python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic
+```
+
+Đầu ra mỗi episode: `<tham số data>.npy`, `config_values/`, `runtime_demo/`, `config.json`, `metadata.json`,
+`validation_report.json`; gốc có `manifest.json`. Đọc lại bằng `v3.dataset_loader.Episode(path).slot(t)`.
+**`runtime_demo/` là heuristic MRT (chọn LEO backhaul mạnh nhất, ưu tiên HAPS, chia đều công suất), không phải nhãn.**
+Hành động A/X/W phải do actor hoặc SCA sinh ra; `mask_a` / `mask_x` cho biết hành động hợp lệ.
 
 ## Giả định chính (mặc định)
 
