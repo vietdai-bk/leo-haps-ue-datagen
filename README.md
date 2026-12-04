@@ -179,6 +179,7 @@ python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic
 
 Đầu ra mỗi episode: `<tham số data>.npy`, `config_values/`, `runtime_demo/`, `config.json`, `metadata.json`,
 `validation_report.json`; gốc có `manifest.json`. Đọc lại bằng `v3.dataset_loader.Episode(path).slot(t)`.
+Trên Colab: `notebooks/run_v3_on_colab.ipynb` (lấy code, kiểm tra, sinh data, có thể ghi thẳng lên Google Drive).
 **`runtime_demo/` là heuristic MRT (chọn LEO backhaul mạnh nhất, ưu tiên HAPS, chia đều công suất), không phải nhãn.**
 Hành động A/X/W phải do actor hoặc SCA sinh ra; `mask_a` / `mask_x` cho biết hành động hợp lệ.
 
