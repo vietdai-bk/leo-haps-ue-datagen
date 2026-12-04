@@ -95,3 +95,11 @@ def test_tle_orbit_selects_visible_satellites():
     ctx = Context(c, 0, 'clear', str(Path(__file__).resolve().parents[1] / 'data/STARLINK_20250810.txt'), '2025-08-10T06:00:00')
     assert ctx['sat_id'].min() > 40000                     # NORAD ids, not synthetic indices
     assert ctx['bh_elevation_deg'].min() > c.min_bh_elev_deg
+    # look angles from the spherical-model HAPS equal the real WGS84 ones
+    from leo_haps_ue_datagen import orbit as O
+    tle = str(Path(__file__).resolve().parents[1] / 'data/STARLINK_20250810.txt')
+    rec = next(r for r in O.load_catalog(tle) if r.sat_id == ctx['sat_id'][0])
+    p, _, _ = O.propagate_ecef(rec.satrec, O.time_grid('2025-08-10T06:00:00', 5, 1.0))
+    rng, el, _ = O.look_angles(p, c.lat_deg, c.lon_deg, c.haps_alt_m)
+    assert np.allclose(el, ctx['bh_elevation_deg'][:, 0], atol=1e-9)
+    assert np.allclose(rng, ctx['bh_distance_m'][:, 0], atol=1e-3)

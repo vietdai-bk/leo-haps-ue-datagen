@@ -2,10 +2,12 @@
 
 synthetic: circular orbits at leo_alt_m whose planes contain the HAPS zenith (every satellite passes
            overhead), random azimuth / phase / direction, Earth rotation ignored.
-tle:       real TLE/OMM catalog propagated with the repo's SGP4 code (leo_haps_ue_datagen.orbit);
+tle:       real TLE/OMM catalog propagated with the repo's SGP4 code (leo_haps_ue_datagen.orbit), shifted so
+           look angles from the spherical-model HAPS equal those from the real WGS84 HAPS;
            the S satellites with the most slots above min_bh_elev_deg from the HAPS are kept.
 """
 import numpy as np
+import pymap3d as pm
 
 from leo_haps_ue_datagen import orbit as sgp4_orbit
 from leo_haps_ue_datagen.v3.model_helpers import MU, RE, elevation, frame, haps
@@ -34,17 +36,18 @@ def tle(c, path, start, max_epoch_age_days=3.0):
     if len(kept) < c.satellites:
         raise ValueError(f'{len(kept)} valid satellites in {path}, need {c.satellites}')
     h = haps(c)
+    # The model HAPS sits on a sphere, the real one on WGS84 (~20 km apart) with the same local ENU axes.
+    # Shifting orbits by that offset keeps every HAPS->satellite range, elevation and azimuth exact.
+    shift = h - np.array(pm.geodetic2ecef(c.lat_deg, c.lon_deg, c.haps_alt_m))
     xyz, ids, score = [], [], []
     for rec in kept:
         p, _, err = sgp4_orbit.propagate_ecef(rec.satrec, times)
         if np.any(err != 0):
             continue
+        p = p + shift
         el = elevation(p, h, np.linalg.norm(p - h, axis=-1))
         xyz.append(p); ids.append(rec.sat_id); score.append((np.sum(el >= c.min_bh_elev_deg), el.max()))
     if len(xyz) < c.satellites:
         raise ValueError(f'only {len(xyz)} satellites propagate without SGP4 errors, need {c.satellites}')
     best = sorted(range(len(xyz)), key=lambda i: score[i], reverse=True)[:c.satellites]
-    # shortcut: HAPS/UEs sit on the spherical Earth while SGP4 orbits are WGS84 ECEF; at 35.7 deg the
-    # geocentric/geodetic latitude gap shifts the site ~21 km, i.e. up to ~2 deg elevation error near zenith.
-    # Geometry stays self-consistent; upgrade to ellipsoidal ground points if absolute look angles matter.
     return np.stack([xyz[i] for i in best], axis=1), np.array([ids[i] for i in best], dtype=np.int64)
