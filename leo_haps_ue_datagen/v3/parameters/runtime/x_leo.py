@@ -1,6 +1,6 @@
 """x_leo | x_u,s | bool
 k_X=2 and a_s=1
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

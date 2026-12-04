@@ -135,8 +135,8 @@ PROFILES = {
 }
 # Radio and UE assumptions of the v2 tables (rf_link.HAPS_UE / SAT_UE, haps_ue defaults): HAPS 2 GHz, 20 MHz,
 # 40 dBm, NF 5.82 dB, one beam per served UE; S-band LEO direct link; 50 UEs, 20 % critical. Sensing reserves
-# 7 W >= the 6.87 W its 13 dB SNR needs (served first). Demand 2/6/10 Mbps (2x the v2 default 1/5 Mbps): with RZF
-# and equal power ~90 % of slots miss some HAPS demand, ~60 % are fixable by power allocation, ~30 % need trade-offs.
+# 7 W >= the 6.87 W its 13 dB SNR needs (served first). Demand 2/6/10 Mbps (2x the v2 default 1/5 Mbps), a load at
+# which the HAPS access link is often, but not always, the bottleneck.
 PROFILES['datagen_sband'] = replace(PROFILES['repo_2ghz'], profile='datagen_sband', haps_bw_hz=20e6, ues=50,
                                     max_streams=50, sensing_power_w=7.0,
                                     rate_c_bps=2e6, rate_i_bps=6e6, rate_n_bps=10e6)

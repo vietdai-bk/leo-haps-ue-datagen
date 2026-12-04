@@ -4,7 +4,7 @@
   python -m leo_haps_ue_datagen.v3.build --tle data/STARLINK_20250810.txt --start 2025-08-10T06:00:00 ...
 
 Episode folder: <data parameter>.npy, config_values/*.npy, runtime_demo/*.npy (MRT smoke heuristic,
-never labels), config.json, metadata.json, validation_report.json. Root: config.json, manifest.json.
+an example only), config.json, metadata.json, validation_report.json. Root: config.json, manifest.json.
 """
 import argparse
 import json
@@ -31,7 +31,7 @@ ASSUMPTIONS = [
     'no measured Starlink link budget.',
     'BH RST deterministic model forecast censored by episode boundary; direct UE RST includes future fading '
     'and is evaluation-only.',
-    'Runtime demo is MRT heuristic, never policy labels and not included in loader files.',
+    'Runtime demo is a fixed MRT heuristic example and is not included in loader files.',
 ]
 
 
@@ -66,7 +66,7 @@ def write_episode(ep, c, seed, scenario, tle=None, start=None, runtime=True):
     if runtime:
         rep.update(mean_reward_MRT_smoke_only=float(ctx['reward'].mean()),
                    mean_critical_deficit_MRT_smoke_only=float(ctx['critical_deficit'].mean()))
-    rep['warning'] = ('Structural/heuristic tests only; not SCA or AM-PPO. Radar feasibility is nominal; '
+    rep['warning'] = ('Structural/heuristic checks only. Radar feasibility is nominal; '
                       'sensing outage is retained rather than hidden.')
     (ep / 'validation_report.json').write_text(json.dumps(rep, indent=2), encoding='utf-8')
     return rep
@@ -106,7 +106,7 @@ def build(c, out, split, seed=111, tle=None, start=None, runtime=True, overwrite
             i += 1
     manifest = dict(schema=SCHEMA, episodes=episodes,
                     note='Episode-level split; no overlapping timestamps in a TLE run; use independent '
-                         'catalogs/sites for stronger generalization. No A/X/W labels.')
+                         'catalogs/sites for stronger generalization.')
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
     return manifest
 

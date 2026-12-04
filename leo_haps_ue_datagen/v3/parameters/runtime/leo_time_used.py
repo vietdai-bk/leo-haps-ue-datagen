@@ -1,6 +1,6 @@
 """leo_time_used | τ_D | 1
 Σ_u r_u,s/R̄_u,s
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

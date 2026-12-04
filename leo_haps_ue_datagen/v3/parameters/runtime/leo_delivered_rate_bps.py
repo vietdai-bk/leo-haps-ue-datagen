@@ -1,6 +1,6 @@
 """leo_delivered_rate_bps | r_u,s,D | bit/s
 x_u,s r_u
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

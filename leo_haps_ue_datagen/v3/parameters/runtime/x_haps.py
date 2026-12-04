@@ -1,6 +1,6 @@
 """x_haps | x_u,H | bool
 k_X=1
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

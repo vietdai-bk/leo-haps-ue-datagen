@@ -4,7 +4,7 @@ Action of one slot:
   a in {0..S}      backhaul satellite (0 = none; HAPS traffic then has no backhaul)
   x[u] in {0,1,2}  UE association: 0 outage, 1 HAPS, 2 the selected LEO (direct link)
   w [N_A, U]       HAPS beamformers (column u is zero unless x[u] == 1)
-The heuristic is a smoke test for the pipeline, never a training label.
+The heuristic is a pipeline smoke test.
 """
 import json
 from pathlib import Path

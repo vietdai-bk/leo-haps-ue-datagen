@@ -1,6 +1,6 @@
 """haps_desired_w | S_u,H | W
 Diagonal of signal matrix
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

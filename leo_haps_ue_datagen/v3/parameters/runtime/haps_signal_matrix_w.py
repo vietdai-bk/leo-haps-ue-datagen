@@ -1,6 +1,6 @@
 """haps_signal_matrix_w | |h_uᴴ w_v|² | W
 abs(H* W)²
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

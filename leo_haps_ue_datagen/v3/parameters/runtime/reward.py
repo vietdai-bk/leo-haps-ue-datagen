@@ -1,6 +1,6 @@
 """reward | J_com | 1
 Q_net−λ_D D_net−λ_H H
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

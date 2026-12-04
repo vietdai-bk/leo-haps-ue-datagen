@@ -1,6 +1,6 @@
 """haps_interference_w | I_u,H,com | W
 sum_v≠u |h_uᴴ w_v|²
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

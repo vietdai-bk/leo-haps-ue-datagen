@@ -1,6 +1,6 @@
 """critical_satisfied | 1{Q≥Q_min} | bool
 Critical UE and Q≥Q_min
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

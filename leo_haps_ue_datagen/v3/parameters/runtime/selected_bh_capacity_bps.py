@@ -1,6 +1,6 @@
 """selected_bh_capacity_bps | C_H,BH | bit/s
 Σ_s a_s C_s,BH
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

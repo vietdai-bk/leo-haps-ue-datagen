@@ -1,6 +1,6 @@
 """handover_cost | H | cost
 H_BH+H_UE
- Not training labels; replace heuristic A/X/W with actor/SCA outputs.
+ Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
     import sys

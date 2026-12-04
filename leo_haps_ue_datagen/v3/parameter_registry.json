@@ -2545,7 +2545,7 @@
   "python_file": "parameters/runtime/selected_leo.py",
   "output": "runtime_demo/selected_leo.npy",
   "dependencies": "Shared demo action and allocator in dataset_loader.py; complete per-slot physical state",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2558,7 +2558,7 @@
   "python_file": "parameters/runtime/a_selection.py",
   "output": "runtime_demo/a_selection.npy",
   "dependencies": "selected_leo, config.satellites",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2571,7 +2571,7 @@
   "python_file": "parameters/runtime/ue_association.py",
   "output": "runtime_demo/ue_association.npy",
   "dependencies": "Shared demo action and allocator in dataset_loader.py; complete per-slot physical state",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2584,7 +2584,7 @@
   "python_file": "parameters/runtime/x_haps.py",
   "output": "runtime_demo/x_haps.npy",
   "dependencies": "ue_association",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2597,7 +2597,7 @@
   "python_file": "parameters/runtime/x_leo.py",
   "output": "runtime_demo/x_leo.npy",
   "dependencies": "a_selection, ue_association",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2610,7 +2610,7 @@
   "python_file": "parameters/runtime/w_comm.py",
   "output": "runtime_demo/w_comm.npy",
   "dependencies": "Shared demo action and allocator in dataset_loader.py; complete per-slot physical state",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2623,7 +2623,7 @@
   "python_file": "parameters/runtime/ue_power_w.py",
   "output": "runtime_demo/ue_power_w.npy",
   "dependencies": "w_comm",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2636,7 +2636,7 @@
   "python_file": "parameters/runtime/haps_signal_matrix_w.py",
   "output": "runtime_demo/haps_signal_matrix_w.npy",
   "dependencies": "haps_csi, w_comm",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2649,7 +2649,7 @@
   "python_file": "parameters/runtime/haps_desired_w.py",
   "output": "runtime_demo/haps_desired_w.npy",
   "dependencies": "haps_signal_matrix_w",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2662,7 +2662,7 @@
   "python_file": "parameters/runtime/haps_interference_w.py",
   "output": "runtime_demo/haps_interference_w.npy",
   "dependencies": "haps_signal_matrix_w, haps_desired_w",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2675,7 +2675,7 @@
   "python_file": "parameters/runtime/haps_sinr.py",
   "output": "runtime_demo/haps_sinr.npy",
   "dependencies": "haps_desired_w, haps_interference_w, sensing_interference_w, haps_noise_w",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2688,7 +2688,7 @@
   "python_file": "parameters/runtime/haps_rf_rate_bps.py",
   "output": "runtime_demo/haps_rf_rate_bps.npy",
   "dependencies": "haps_sinr, config.haps_bw_hz",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2701,7 +2701,7 @@
   "python_file": "parameters/runtime/selected_bh_capacity_bps.py",
   "output": "runtime_demo/selected_bh_capacity_bps.npy",
   "dependencies": "a_selection, bh_capacity_bps",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2714,7 +2714,7 @@
   "python_file": "parameters/runtime/delivered_rate_bps.py",
   "output": "runtime_demo/delivered_rate_bps.npy",
   "dependencies": "Shared demo action and allocator in dataset_loader.py; complete per-slot physical state",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2727,7 +2727,7 @@
   "python_file": "parameters/runtime/haps_delivered_rate_bps.py",
   "output": "runtime_demo/haps_delivered_rate_bps.npy",
   "dependencies": "delivered_rate_bps, x_haps",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2740,7 +2740,7 @@
   "python_file": "parameters/runtime/leo_delivered_rate_bps.py",
   "output": "runtime_demo/leo_delivered_rate_bps.npy",
   "dependencies": "delivered_rate_bps, x_leo",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2753,7 +2753,7 @@
   "python_file": "parameters/runtime/qoe.py",
   "output": "runtime_demo/qoe.npy",
   "dependencies": "delivered_rate_bps, required_rate_bps",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2766,7 +2766,7 @@
   "python_file": "parameters/runtime/qoe_deficit.py",
   "output": "runtime_demo/qoe_deficit.npy",
   "dependencies": "qoe_min, qoe",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2779,7 +2779,7 @@
   "python_file": "parameters/runtime/critical_deficit.py",
   "output": "runtime_demo/critical_deficit.npy",
   "dependencies": "qoe_deficit, critical_ue",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2792,7 +2792,7 @@
   "python_file": "parameters/runtime/network_qoe.py",
   "output": "runtime_demo/network_qoe.npy",
   "dependencies": "qoe, priority_weight",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2805,7 +2805,7 @@
   "python_file": "parameters/runtime/network_deficit.py",
   "output": "runtime_demo/network_deficit.npy",
   "dependencies": "qoe_deficit, priority_weight",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2818,7 +2818,7 @@
   "python_file": "parameters/runtime/handover_bh.py",
   "output": "runtime_demo/handover_bh.npy",
   "dependencies": "a_selection",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2831,7 +2831,7 @@
   "python_file": "parameters/runtime/handover_ue.py",
   "output": "runtime_demo/handover_ue.npy",
   "dependencies": "x_haps, x_leo",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2844,7 +2844,7 @@
   "python_file": "parameters/runtime/handover_cost.py",
   "output": "runtime_demo/handover_cost.npy",
   "dependencies": "handover_bh, handover_ue",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2857,7 +2857,7 @@
   "python_file": "parameters/runtime/reward.py",
   "output": "runtime_demo/reward.npy",
   "dependencies": "network_qoe, network_deficit, handover_cost, config.lambda_deficit, config.lambda_switch",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2870,7 +2870,7 @@
   "python_file": "parameters/runtime/critical_satisfied.py",
   "output": "runtime_demo/critical_satisfied.npy",
   "dependencies": "critical_ue, qoe, qoe_min",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2883,7 +2883,7 @@
   "python_file": "parameters/runtime/haps_total_power_w.py",
   "output": "runtime_demo/haps_total_power_w.npy",
   "dependencies": "ue_power_w, sensing_reserved_w",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2896,7 +2896,7 @@
   "python_file": "parameters/runtime/leo_time_used.py",
   "output": "runtime_demo/leo_time_used.npy",
   "dependencies": "leo_full_rate_bps, leo_delivered_rate_bps",
-  "notes": " Not training labels; replace heuristic A/X/W with actor/SCA outputs."
+  "notes": " Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2909,7 +2909,7 @@
   "python_file": "parameters/runtime/mask_a.py",
   "output": "runtime_demo/mask_a.npy",
   "dependencies": "bh_available",
-  "notes": "Example only; recompute from sampled policy prefixes during training."
+  "notes": "Example values from the fixed demo heuristic."
  },
  {
   "kind": "runtime",
@@ -2922,6 +2922,6 @@
   "python_file": "parameters/runtime/mask_x.py",
   "output": "runtime_demo/mask_x.npy",
   "dependencies": "selected_leo, ue_association; per-slot physical state",
-  "notes": "Example only; recompute from sampled policy prefixes during training."
+  "notes": "Example values from the fixed demo heuristic."
  }
 ]
