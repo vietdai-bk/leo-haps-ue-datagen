@@ -104,3 +104,17 @@ def test_tle_orbit_selects_visible_satellites():
     rng, el, _ = O.look_angles(p, c.lat_deg, c.lon_deg, c.haps_alt_m)
     assert np.allclose(el, ctx['bh_elevation_deg'][:, 0], atol=1e-9)
     assert np.allclose(rng, ctx['bh_distance_m'][:, 0], atol=1e-3)
+
+
+def test_batches_cover_disjoint_windows_and_resume(tmp_path):
+    from leo_haps_ue_datagen.v3.batches import parse_batches, run
+    assert parse_batches('0-2,5') == [0, 1, 2, 5] and parse_batches('all') == 'all'
+    tle = Path(__file__).resolve().parents[1] / 'data' / 'STARLINK_20261204.txt'
+    root, _ = run(tle, tmp_path, split='train=1,test=1', slots=5, batches=[0, 1], log=lambda *a: None)
+    eps = [e for b in (0, 1) for e in json.loads((root / f'batch_{b:02d}/manifest.json').read_text())['episodes']]
+    assert len({e['seed'] for e in eps}) == 4 and len({e['start_utc'] for e in eps}) == 4
+    msgs = []
+    run(tle, tmp_path, split='train=1,test=1', slots=5, batches=[0, 1], log=msgs.append)
+    assert not any(m.startswith('batch ') for m in msgs)
+    with pytest.raises(ValueError):
+        run(tle, tmp_path, split='train=1,test=1', slots=5, batches=[10 ** 6], log=lambda *a: None)

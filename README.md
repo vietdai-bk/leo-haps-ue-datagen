@@ -1,9 +1,49 @@
 # leo-haps-ue-datagen
 
-**Generate the episode dataset:** open
+## Generate the episode dataset
+
+**On your own machine** (Linux / macOS, Python ≥ 3.10, ~50 GB free disk for all batches):
+
+```bash
+git clone https://github.com/vietdai-bk/leo-haps-ue-datagen.git
+cd leo-haps-ue-datagen
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m leo_haps_ue_datagen.v3.batches --tle data/STARLINK_20261204.txt
+```
+
+This writes 11 batches × 100 episodes (880 train / 110 validation / 110 test, ~4.6 GB and ~10–15 min per batch)
+to `output/v3_datagen_sband_STARLINK_20261204/batch_00` … `batch_10`. With less disk, run part of it, e.g.
+`--batches 0-2` (~14 GB), or write elsewhere with `--out /path/to/disk`. The run checks the free space first and,
+if interrupted, the same command resumes at the first unfinished batch. On Windows use `.venv\Scripts\python`.
+
+**On Google Colab:** open
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb)
-[`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb) and choose Runtime → Run all.
-Settings are in the second cell (`TLE`, `SPLIT`, `BATCHES`, `SAVE_TO_DRIVE`); see *Episode notebook* under [Quick start](#quick-start).
+[`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb) and choose Runtime → Run all. Settings are in
+the second cell (`TLE`, `SPLIT`, `BATCHES`, `SAVE_TO_DRIVE`). A free Google Drive (15 GB) holds about 3 batches:
+set `BATCHES = [0, 1, 2]` when `SAVE_TO_DRIVE = True`.
+
+**Use the data:**
+
+```python
+import json
+from pathlib import Path
+from leo_haps_ue_datagen.v3.dataset_loader import Episode
+
+episodes = {"train": [], "validation": [], "test": []}
+for batch in sorted(Path("output").glob("v3_datagen_sband_*/batch_*")):
+    for e in json.loads((batch / "manifest.json").read_text())["episodes"]:
+        episodes[e["split"]].append(batch / e["path"])
+
+ep = Episode(episodes["train"][0])
+ep["leo_snr"]          # full array [T, S, U]
+ep.slot(0)             # state of one slot: haps_csi [U, N_A], bh_capacity_bps [S], leo_full_rate_bps [S, U], ...
+```
+
+Array names, units and formulas: [`leo_haps_ue_datagen/v3/PARAMETER_REGISTER.csv`](leo_haps_ue_datagen/v3/PARAMETER_REGISTER.csv);
+options: `python -m leo_haps_ue_datagen.v3.batches --help`; details in [Episodes (`v3`)](#episodes-v3).
+
+## About
 
 Simulated data for an integrated **Starlink LEO satellite – HAPS – ground user (UE)** network.
 
@@ -17,24 +57,17 @@ Two generators share the same orbit, FSO, mobility and RST code:
 | `build_dataset` (tables) | long time series as Parquet/CSV tables: satellite→HAPS (FSO and RF), satellite→UE, HAPS→UE, UEs, sensing targets | link statistics, availability, RST, scalar channel gains |
 | `v3` (episodes) | episodes of `.npy` arrays split into train / validation / test: complex HAPS CSI (16×16 array), FSO backhaul, LEO→UE links, UE classes and demand, weather, sensing | per-slot network state with full channel vectors |
 
-## Quick start
+## Other commands
 
 ```bash
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest tests
 
 # tables: 1 h, 1 s step, 50 UEs (~1 GB Parquet); --quick for a 5-minute smoke run
 .venv/bin/python -m leo_haps_ue_datagen.build_dataset --out output/run
-
-# episodes on real orbits (~45 MB per 300-s episode with 50 UEs)
-.venv/bin/python -m leo_haps_ue_datagen.v3.build --profile datagen_sband \
-    --tle data/STARLINK_20261204.txt --start 2026-12-03T06:00:00 \
-    --out output/v3 --split train=80,validation=10,test=10 --no-runtime
 ```
 
-Colab: [tables](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_on_colab.ipynb)
-([CSV variant](notebooks/run_on_colab_csv.ipynb)) ·
-[episodes](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb).
+Tables on Colab: [Parquet](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_on_colab.ipynb)
+· [CSV](notebooks/run_on_colab_csv.ipynb).
 
 **Orbit files.** `data/` holds two Starlink TLE catalogs from CelesTrak: `STARLINK_20250810.txt` (8,111 satellites)
 and `STARLINK_20261204.txt` (10,572 satellites). Satellites whose TLE epoch is more than 3 days from the start time
@@ -42,11 +75,11 @@ are rejected, so one file covers about ±2 days around its epoch. To use a newer
 `https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle` (CelesTrak refuses repeated downloads within
 2 hours), save it as `data/STARLINK_<yyyymmdd>.txt` and pass it to `--tle` / set `TLE` in the notebook.
 
-**Episode notebook.** Set `TLE`, `SPLIT` (episodes per batch) and `BATCHES` in the config cell and run all cells.
-The ±2-day window of the TLE file is cut into consecutive batches (11 batches of 100 × 300-s episodes, ~4.6 GB each);
-`BATCHES = "all"` runs them all, or give a list such as `[0, 1, 2]`. Start times and seeds follow from the file's
-epoch and the batch number, so batches and TLE files never overlap. Output goes to
-`output/v3_<profile>_<TLE name>/batch_XX/` (or Google Drive with `SAVE_TO_DRIVE = True`). The notebook stops if
+**Episode batches** (`v3.batches`, also used by the notebook). The ±2-day window of the TLE file is cut into
+consecutive batches (11 batches of 100 × 300-s episodes, ~4.6 GB each). `--batches` (notebook: `BATCHES`) is `all`,
+a list `0,2,5` or a range `0-8`; `--split` (`SPLIT`) sets the episodes per batch. Start times and seeds follow from the
+file's epoch and the batch number, so batches and TLE files never overlap. Output goes to
+`<out>/v3_<profile>_<TLE name>/batch_XX/` (notebook: Google Drive with `SAVE_TO_DRIVE = True`). The run stops if
 the disk is too small, and a rerun skips finished batches.
 
 ## Scenario (defaults)
@@ -74,29 +107,13 @@ assumptions of the tables generator), `research_ku`, `repo_2ghz` (`v3/config.py`
 is given; with `--tle` each episode is the next time window and the satellites seen longest from the HAPS are kept.
 
 ```
-output/v3/manifest.json                      episodes, seeds, weather, start times
-output/v3/<split>/episode_XXXX/<name>.npy    one array per parameter (shapes in metadata.json)
-                              config_values/ config.json metadata.json validation_report.json
+batch_XX/manifest.json                       episodes, seeds, weather, start times
+batch_XX/<split>/episode_XXXX/<name>.npy     one array per parameter (shapes in metadata.json)
+                               config_values/ config.json metadata.json validation_report.json
 ```
 
-```python
-from leo_haps_ue_datagen.v3.dataset_loader import Episode
-ep = Episode("output/v3/train/episode_0000")
-ep["leo_snr"]          # full array [T, S, U]
-ep.slot(0)             # state of one slot: haps_csi [U, N_A], bh_capacity_bps [S], leo_full_rate_bps [S, U], ...
-```
-
-Several runs (notebook batches, other TLE files) are combined by reading their folders together:
-
-```python
-import json
-from pathlib import Path
-episodes = {"train": [], "validation": [], "test": []}
-for root in Path("output").glob("v3_datagen_sband_*/batch_*"):
-    for e in json.loads((root / "manifest.json").read_text())["episodes"]:
-        episodes[e["split"]].append(root / e["path"])
-```
-
+A single run without batches: `python -m leo_haps_ue_datagen.v3.build --profile datagen_sband --tle <file>
+--start <UTC> --out <dir> --split train=80,validation=10,test=10 --no-runtime`.
 `runtime_demo/` (omitted with `--no-runtime`) holds an example evaluation under a simple fixed heuristic.
 Check code against the registry: `python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic`.
 
