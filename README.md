@@ -23,18 +23,26 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 # episodes on real orbits (~45 MB per 300-s episode with 50 UEs)
 .venv/bin/python -m leo_haps_ue_datagen.v3.build --profile datagen_sband \
-    --tle data/STARLINK_20250810.txt --start 2025-08-10T06:00:00 \
+    --tle data/STARLINK_20261204.txt --start 2026-12-03T06:00:00 \
     --out output/v3 --split train=80,validation=10,test=10 --no-runtime
 ```
 
 Colab: [tables](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_on_colab.ipynb)
 ([CSV variant](notebooks/run_on_colab_csv.ipynb)) ·
-[episodes](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb)
-(can write straight to Google Drive).
+[episodes](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb).
 
-**Orbit window:** satellites whose TLE epoch is more than 3 days from the start time are rejected, so keep the total
-simulated time within ~3 days of the catalog epoch (2025-08-10), or download a newer snapshot:
-`curl -o data/starlink.json "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=JSON"`.
+**Orbit files.** `data/` holds two Starlink TLE catalogs from CelesTrak: `STARLINK_20250810.txt` (8,111 satellites)
+and `STARLINK_20261204.txt` (10,572 satellites). Satellites whose TLE epoch is more than 3 days from the start time
+are rejected, so one file covers about ±2 days around its epoch. To use a newer catalog, download
+`https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle` (CelesTrak refuses repeated downloads within
+2 hours), save it as `data/STARLINK_<yyyymmdd>.txt` and pass it to `--tle` / set `TLE` in the notebook.
+
+**Episode notebook.** Set `TLE`, `SPLIT` (episodes per batch) and `BATCHES` in the config cell and run all cells.
+The ±2-day window of the TLE file is cut into consecutive batches (11 batches of 100 × 300-s episodes, ~4.6 GB each);
+`BATCHES = "all"` runs them all, or give a list such as `[0, 1, 2]`. Start times and seeds follow from the file's
+epoch and the batch number, so batches and TLE files never overlap. Output goes to
+`output/v3_<profile>_<TLE name>/batch_XX/` (or Google Drive with `SAVE_TO_DRIVE = True`). The notebook stops if
+the disk is too small, and a rerun skips finished batches.
 
 ## Scenario (defaults)
 
@@ -71,6 +79,17 @@ from leo_haps_ue_datagen.v3.dataset_loader import Episode
 ep = Episode("output/v3/train/episode_0000")
 ep["leo_snr"]          # full array [T, S, U]
 ep.slot(0)             # state of one slot: haps_csi [U, N_A], bh_capacity_bps [S], leo_full_rate_bps [S, U], ...
+```
+
+Several runs (notebook batches, other TLE files) are combined by reading their folders together:
+
+```python
+import json
+from pathlib import Path
+episodes = {"train": [], "validation": [], "test": []}
+for root in Path("output").glob("v3_datagen_sband_*/batch_*"):
+    for e in json.loads((root / "manifest.json").read_text())["episodes"]:
+        episodes[e["split"]].append(root / e["path"])
 ```
 
 `runtime_demo/` (omitted with `--no-runtime`) holds an example evaluation under a simple fixed heuristic.
