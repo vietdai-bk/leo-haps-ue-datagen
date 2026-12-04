@@ -71,7 +71,7 @@ python -m venv .venv
 .venv/bin/python -m pytest tests
 ```
 
-**Google Colab:** mở [`notebooks/run_on_colab.ipynb`](notebooks/run_on_colab.ipynb), sửa `REPO_URL` rồi chạy tất cả các ô.
+**Google Colab:** mở [`notebooks/run_on_colab.ipynb`](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_on_colab.ipynb) rồi chạy tất cả các ô.
 Notebook cài thư viện, chạy test, sinh dữ liệu (bản nhanh và bản đầy đủ), xem nhanh dữ liệu, hiển thị hình động
 (bầu trời nhìn từ HAPS, UE di chuyển, quỹ đạo 3D, timeline khả dụng), rồi lưu kết quả vào Drive hoặc tải về dạng zip.
 
@@ -179,7 +179,7 @@ python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic
 
 Đầu ra mỗi episode: `<tham số data>.npy`, `config_values/`, `runtime_demo/`, `config.json`, `metadata.json`,
 `validation_report.json`; gốc có `manifest.json`. Đọc lại bằng `v3.dataset_loader.Episode(path).slot(t)`.
-Trên Colab: `notebooks/run_v3_on_colab.ipynb` (lấy code, kiểm tra, sinh data, có thể ghi thẳng lên Google Drive).
+Trên Colab: [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb) [`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb): lấy code, kiểm tra, sinh data (mặc định profile `datagen_sband`, quỹ đạo TLE, 100 episode ≈ 4.5 GB), có thể ghi thẳng lên Google Drive.
 **`runtime_demo/` là heuristic MRT (chọn LEO backhaul mạnh nhất, ưu tiên HAPS, chia đều công suất), không phải nhãn.**
 Hành động A/X/W phải do actor hoặc SCA sinh ra; `mask_a` / `mask_x` cho biết hành động hợp lệ.
 
