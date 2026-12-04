@@ -167,7 +167,7 @@ lười theo đồ thị phụ thuộc với seed ổn định. So với bảng 
 và reward = QoE − λ_D·thiếu hụt − λ_H·handover. Mô hình FSO, RST và chuyển động UE dùng lại code của repo này.
 
 ```bash
-# quỹ đạo tổng hợp (mặc định), 2 profile: research_ku | repo_2ghz
+# quỹ đạo tổng hợp (mặc định); profile: research_ku | repo_2ghz | datagen_sband (giả định radio/UE của v2, xem config.py)
 python -m leo_haps_ue_datagen.v3.build --profile research_ku --out output/v3 --split train=30,validation=5,test=5
 # quỹ đạo Starlink thật: mỗi episode một cửa sổ thời gian liên tiếp, chọn S vệ tinh nhìn thấy HAPS lâu nhất
 python -m leo_haps_ue_datagen.v3.build --tle data/STARLINK_20250810.txt --start 2025-08-10T06:00:00 --out output/v3_tle

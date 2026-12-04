@@ -133,6 +133,13 @@ PROFILES = {
     'repo_2ghz': Config(profile='repo_2ghz', leo_f_hz=2e9, ue_leo_rx_gain_db=0.0, gas_zenith_db=0.1,
                         cloud_coeff_db_m2_kg=0.0, rain_k=0.0, haps_bw_hz=600e6, haps_power_w=10.0, haps_nf_db=5.82),
 }
+# Radio and UE assumptions of the v2 tables (rf_link.HAPS_UE / SAT_UE, haps_ue defaults): HAPS 2 GHz, 20 MHz,
+# 40 dBm, NF 5.82 dB, one beam per served UE; S-band LEO direct link; 50 UEs, 20 % critical. Sensing reserves
+# 7 W >= the 6.87 W its 13 dB SNR needs (served first). Demand 2/6/10 Mbps (2x the v2 default 1/5 Mbps): with RZF
+# and equal power ~90 % of slots miss some HAPS demand, ~60 % are fixable by power allocation, ~30 % need trade-offs.
+PROFILES['datagen_sband'] = replace(PROFILES['repo_2ghz'], profile='datagen_sband', haps_bw_hz=20e6, ues=50,
+                                    max_streams=50, sensing_power_w=7.0,
+                                    rate_c_bps=2e6, rate_i_bps=6e6, rate_n_bps=10e6)
 
 
 def profile(name, **overrides):
