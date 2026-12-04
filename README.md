@@ -1,5 +1,10 @@
 # leo-haps-ue-datagen
 
+**Generate the episode dataset:** open
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb)
+[`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb) and choose Runtime → Run all.
+Settings are in the second cell (`TLE`, `SPLIT`, `BATCHES`, `SAVE_TO_DRIVE`); see *Episode notebook* under [Quick start](#quick-start).
+
 Simulated data for an integrated **Starlink LEO satellite – HAPS – ground user (UE)** network.
 
 > Only the satellite orbits are real (CelesTrak TLE/OMM, SGP4). Radio, antenna, QoS, mobility and sensing
