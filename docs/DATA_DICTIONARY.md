@@ -1,215 +1,215 @@
-## 0. Quy ước chung
+## 0. General conventions
 
-| Quy ước | Giá trị |
+| Convention | Value |
 |---|---|
-| Thời gian | `timestamp`: UTC, độ phân giải ms. `t_idx`: chỉ số bước, $t = t_0 + \texttt{t\_idx}\cdot\Delta t$ (mặc định $\Delta t = 1$ s) |
-| Khoảng cách | m |
-| Vận tốc | m/s |
-| Góc | độ |
-| Công suất | dBm |
+| Time | `timestamp`: UTC, ms resolution. `t_idx`: step index, $t = t_0 + \texttt{t\_idx}\cdot\Delta t$ (default $\Delta t = 1$ s) |
+| Distance | m |
+| Velocity | m/s |
+| Angles | degrees |
+| Power | dBm |
 | SNR | dB |
-| Dung lượng | bit/s |
-| Băng thông | Hz |
+| Capacity | bit/s |
+| Bandwidth | Hz |
 | RST | s |
-| Hệ tọa độ | **ECEF** (WGS84, gốc ở tâm Trái Đất) cho vệ tinh và HAPS. **ENU cục bộ** (East–North–Up) có gốc tại điểm chiếu của HAPS trên mặt đất (độ cao 0 m) cho UE |
-| Góc ngẩng / phương vị | góc ngẩng so với mặt phẳng tiếp tuyến ellipsoid WGS84 tại điểm quan sát. Phương vị tính từ hướng Bắc, theo chiều kim đồng hồ |
-| Giá trị thiếu | **NaN**, không bao giờ dùng 0 |
-| `sat_id` | số hiệu NORAD của vệ tinh |
+| Coordinate frames | **ECEF** (WGS84, origin at the Earth's centre) for satellites and the HAPS. **Local ENU** (East–North–Up) with origin at the HAPS nadir on the ground (altitude 0 m) for UEs |
+| Elevation / azimuth | elevation relative to the WGS84 ellipsoid tangent plane at the observer. Azimuth measured clockwise from North |
+| Missing values | **NaN**, never 0 |
+| `sat_id` | satellite NORAD number |
 | `ue_id` | $0,\ldots,N_{UE}-1$ |
-| `target_id` | $0,\ldots,N_{target}-1$ (sensing target, tách biệt với `ue_id`) |
-| Khóa nối bảng | `t_idx` (hoặc `timestamp`) + `sat_id` và/hoặc `ue_id` / `target_id` |
+| `target_id` | $0,\ldots,N_{target}-1$ (sensing target, separate from `ue_id`) |
+| Join keys | `t_idx` (or `timestamp`) + `sat_id` and/or `ue_id` / `target_id` |
 
-### Hằng số và preset dùng trong các công thức
+### Constants and presets used in the formulas
 
-| Ký hiệu | HAPS→UE (`HAPS_UE`) | Sat→UE (`SAT_UE`) | Sat→HAPS RF (`SAT_HAPS_RF`) |
+| Symbol | HAPS→UE (`HAPS_UE`) | Sat→UE (`SAT_UE`) | Sat→HAPS RF (`SAT_HAPS_RF`) |
 |---|---|---|---|
 | $f$ | 2 GHz | 2 GHz | 20 GHz |
 | $B$ | 20 MHz | 30 MHz | 400 MHz |
 | $P_{tx}$ (= `p_max_dBm`) | 40 dBm | 48.77 dBm (EIRP 78.77 dBm − 30 dBi) | 21.52 dBm (EIRP 60 dBm − 38.5 dBi; TR 38.821 LEO-600 Ka, 4 dBW/MHz) |
 | $G_{tx}$ / $G_{rx}$ | 30 / 0 dBi | 30 / 0 dBi | 38.5 / 40 dBi |
-| $NF$ | 5.82 dB (lấy từ báo cáo gốc: $N = -80.4$ dBm ở 600 MHz) | 7 dB | 2 dB |
-| $A_{zen}$ (suy hao khí quyển ở thiên đỉnh) | 0 dB | 0.1 dB | 0 dB |
-| Tham số LoS $(a, b, \xi_{LoS}, \xi_{NLoS})$ | 9.61, 0.16, 1 dB, 20 dB | – | – |
+| $NF$ | 5.82 dB (from the original report: $N = -80.4$ dBm at 600 MHz) | 7 dB | 2 dB |
+| $A_{zen}$ (zenith atmospheric loss) | 0 dB | 0.1 dB | 0 dB |
+| LoS parameters $(a, b, \xi_{LoS}, \xi_{NLoS})$ | 9.61, 0.16, 1 dB, 20 dB | – | – |
 
 $c = 299\,792\,458$ m/s, $k_B = 1.380649\times10^{-23}$ J/K, $T_0 = 290$ K.
 
 ---
 
-## 1. Bảng `sat_haps.parquet`: vệ tinh → HAPS
+## 1. Table `sat_haps.parquet`: satellite → HAPS
 
-**Một dòng** = một cặp (vệ tinh, thời điểm) mà góc ngẩng của vệ tinh nhìn từ HAPS $\ge 20^\circ$
-(`row_min_elev_deg`). Tập dòng này **đầy đủ**: đã đối chiếu với skyfield, không thiếu, không thừa,
-và không phụ thuộc cách chia khối thời gian.
+**One row** = one (satellite, time) pair where the satellite elevation seen from the HAPS is $\ge 20^\circ$
+(`row_min_elev_deg`). This row set is **complete**: checked against skyfield, nothing missing, nothing extra,
+and independent of how the time axis is chunked.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+| Column | Type | Unit | Meaning and computation |
 |---|---|---|---|
-| `t_idx` | int | – | chỉ số bước thời gian |
-| `timestamp` | timestamp | UTC | thời điểm |
+| `t_idx` | int | – | time-step index |
+| `timestamp` | timestamp | UTC | time |
 | `sat_id` | int | – | NORAD ID |
-| `sat_x`, `sat_y`, `sat_z` | float | m | vị trí vệ tinh trong ECEF, $\mathbf r_{ECEF} = R_3(\theta_{GMST})\,\mathbf r_{TEME}$ (mục 5.0) |
-| `sat_vx`, `sat_vy`, `sat_vz` | float | m/s | vận tốc trong ECEF (so với mặt đất đang quay), $\mathbf v_{ECEF} = R_3(\theta_{GMST})\,\mathbf v_{TEME} - \boldsymbol\omega_E \times \mathbf r_{ECEF}$ |
-| `haps_x`, `haps_y`, `haps_z` | float | m | vị trí HAPS trong ECEF, đổi từ (lat, lon, alt) theo WGS84. Không đổi theo thời gian vì HAPS đứng yên |
+| `sat_x`, `sat_y`, `sat_z` | float | m | satellite position in ECEF, $\mathbf r_{ECEF} = R_3(\theta_{GMST})\,\mathbf r_{TEME}$ (section 5.0) |
+| `sat_vx`, `sat_vy`, `sat_vz` | float | m/s | velocity in ECEF (relative to the rotating Earth), $\mathbf v_{ECEF} = R_3(\theta_{GMST})\,\mathbf v_{TEME} - \boldsymbol\omega_E \times \mathbf r_{ECEF}$ |
+| `haps_x`, `haps_y`, `haps_z` | float | m | HAPS position in ECEF, converted from (lat, lon, alt) on WGS84. Constant over time because the HAPS is stationary |
 | `sat_haps_distance_m` | float | m | $d = \lVert \mathbf r_{sat} - \mathbf r_{HAPS} \rVert$ (slant range) |
-| `elev_deg` | float | độ | góc ngẩng $\varepsilon$ của vệ tinh nhìn từ HAPS (mục 5.0) |
-| `az_deg` | float | độ | phương vị (`pymap3d.ecef2aer`) |
-| `geometric_visible` | bool | – | $\varepsilon \ge 0^\circ$. Trong bảng này luôn là True |
-| `available` | bool | – | **liên lạc khả dụng**: $\varepsilon \ge 30^\circ$ (`elev_min_haps_deg`). Không có điều kiện SNR |
-| `rst_sat_haps_s` | float | s | **RST**: thời gian còn lại của khoảng `available` liên tục hiện tại (mục 5.6). NaN khi `rst_status` $\neq 1$ |
-| `rst_status` | int8 | – | 0 = không phục vụ, 1 = đang phục vụ và đã biết lúc rời, 2 = censored (vẫn phục vụ ở cuối cửa sổ) |
-| `rst_lb_s` | float | s | cận dưới của RST. Khi `rst_status` = 1 thì bằng `rst_sat_haps_s`; khi = 2 thì là $t_{last} + \Delta t - t$; khi = 0 thì là NaN |
-| `fso_capacity_bps` | float | bit/s | dung lượng ergodic $C_{FSO}$ của liên kết FSO (mục 5.3). **NaN khi `available` = False** |
-| `fso_mean_snr_dB` | float | dB | $10\log_{10}\mathbb E[\gamma]$, với $\mathbb E[\gamma] = \gamma_{max}\,\phi^2/(\phi^2+2)$. NaN khi không khả dụng |
-| `fso_gamma_max_dB` | float | dB | $10\log_{10}\gamma_{max}$, SNR tức thời cực đại của FSO (mục 5.3). NaN khi không khả dụng |
-| `rf_snr_dB` | float | dB | SNR nếu dùng **RF Ka-band** thay cho FSO: link budget (mục 5.1) với preset `SAT_HAPS_RF`, ở công suất `rf_p_max_dBm` |
+| `elev_deg` | float | deg | elevation $\varepsilon$ of the satellite seen from the HAPS (section 5.0) |
+| `az_deg` | float | deg | azimuth (`pymap3d.ecef2aer`) |
+| `geometric_visible` | bool | – | $\varepsilon \ge 0^\circ$. Always True in this table |
+| `available` | bool | – | **usable link**: $\varepsilon \ge 30^\circ$ (`elev_min_haps_deg`). No SNR condition |
+| `rst_sat_haps_s` | float | s | **RST**: remaining time of the current contiguous `available` interval (section 5.6). NaN when `rst_status` $\neq 1$ |
+| `rst_status` | int8 | – | 0 = not serving, 1 = serving with known exit time, 2 = censored (still serving at the end of the window) |
+| `rst_lb_s` | float | s | lower bound of the RST. Equals `rst_sat_haps_s` when `rst_status` = 1; $t_{last} + \Delta t - t$ when = 2; NaN when = 0 |
+| `fso_capacity_bps` | float | bit/s | ergodic capacity $C_{FSO}$ of the FSO link (section 5.3). **NaN when `available` = False** |
+| `fso_mean_snr_dB` | float | dB | $10\log_{10}\mathbb E[\gamma]$, with $\mathbb E[\gamma] = \gamma_{max}\,\phi^2/(\phi^2+2)$. NaN when not available |
+| `fso_gamma_max_dB` | float | dB | $10\log_{10}\gamma_{max}$, the maximum instantaneous FSO SNR (section 5.3). NaN when not available |
+| `rf_snr_dB` | float | dB | SNR if **Ka-band RF** is used instead of FSO: link budget (section 5.1) with preset `SAT_HAPS_RF`, at power `rf_p_max_dBm` |
 | `rf_capacity_bps` | float | bit/s | $B\log_2\!\left(1 + 10^{\mathrm{SNR_{dB}}/10}\right)$ |
-| `rf_channel_gain` | float | tuyến tính | $g = G_{tx}G_{rx}/L_{total}$ (mục 5.1) |
+| `rf_channel_gain` | float | linear | $g = G_{tx}G_{rx}/L_{total}$ (section 5.1) |
 | `rf_noise_power_dBm` | float | dBm | $-174 + 10\log_{10}B + NF = -85.98$ dBm |
 | `rf_bandwidth_hz` | float | Hz | $4\times10^{8}$ |
 | `rf_p_max_dBm` | float | dBm | 21.52 |
 
-Các cột `rf_*` có cho **mọi dòng**, kể cả khi `available` = False, để người dùng tự chọn ngưỡng.
+The `rf_*` columns are given for **every row**, including when `available` = False, so users can choose their own threshold.
 
 ---
 
-## 2. Bảng `sat_ue.parquet`: vệ tinh → UE (truy nhập trực tiếp)
+## 2. Table `sat_ue.parquet`: satellite → UE (direct access)
 
-**Một dòng** = một bộ (vệ tinh, UE, thời điểm) mà góc ngẩng của vệ tinh nhìn từ UE $\ge 20^\circ$
+**One row** = one (satellite, UE, time) tuple where the satellite elevation seen from the UE is $\ge 20^\circ$
 (`row_min_elev_deg`).
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+| Column | Type | Unit | Meaning and computation |
 |---|---|---|---|
-| `t_idx`, `timestamp`, `sat_id`, `ue_id` | | | khóa |
-| `user_type` | str | – | `critical` hoặc `normal`, lấy từ bảng `ue` |
-| `sat_ue_distance_m` | float | m | $\lVert \mathbf r_{sat}(t) - \mathbf r_{UE}(t) \rVert$. **UE di chuyển**: $\mathbf r_{UE}$ lấy tại đúng $t$, với UE ở độ cao 0 m trên WGS84 |
-| `elev_deg` | float | độ | góc ngẩng $\varepsilon$ của vệ tinh nhìn từ UE, dùng pháp tuyến WGS84 tại vị trí của UE ở thời điểm $t$ |
-| `snr_sat_ue_dB` | float | dB | link budget (mục 5.1) với preset `SAT_UE`, ở công suất `p_max_dBm`. Không tính fading/shadowing, không tính nhiễu từ nút khác |
-| `channel_gain` | float | tuyến tính | $g = G_{tx}G_{rx}/L_{total}$, với $L_{total} = L_{FSPL} + A_{zen}/\sin\varepsilon$ (tính theo dB) |
-| `capacity_bps` | float | bit/s | $B\log_2(1+\mathrm{SNR})$: UE dùng **toàn bộ** băng, chưa chia cho các UE khác |
+| `t_idx`, `timestamp`, `sat_id`, `ue_id` | | | keys |
+| `user_type` | str | – | `critical` or `normal`, from table `ue` |
+| `sat_ue_distance_m` | float | m | $\lVert \mathbf r_{sat}(t) - \mathbf r_{UE}(t) \rVert$. **UEs move**: $\mathbf r_{UE}$ is taken at exactly $t$, with the UE at altitude 0 m on WGS84 |
+| `elev_deg` | float | deg | elevation $\varepsilon$ of the satellite seen from the UE, using the WGS84 normal at the UE position at time $t$ |
+| `snr_sat_ue_dB` | float | dB | link budget (section 5.1) with preset `SAT_UE`, at power `p_max_dBm`. No fading/shadowing, no interference from other nodes |
+| `channel_gain` | float | linear | $g = G_{tx}G_{rx}/L_{total}$, with $L_{total} = L_{FSPL} + A_{zen}/\sin\varepsilon$ (in dB) |
+| `capacity_bps` | float | bit/s | $B\log_2(1+\mathrm{SNR})$: the UE uses the **whole** band, not yet shared with other UEs |
 | `noise_power_dBm` | float | dBm | $-174 + 10\log_{10}(3\times10^{7}) + 7 = -92.23$ dBm |
 | `bandwidth_hz` | float | Hz | $3\times10^{7}$ |
 | `p_max_dBm` | float | dBm | 48.77 |
-| `geometric_visible` | bool | – | $\varepsilon \ge 0^\circ$. Trong bảng này luôn là True |
-| `available` | bool | – | $\varepsilon \ge 30^\circ$ **và** $\mathrm{SNR} \ge 0$ dB (`snr_min_comm_dB`) |
-| `rst_sat_ue_s`, `rst_status`, `rst_lb_s` | | s | RST của liên kết vệ tinh → **UE cụ thể này**, tính theo điều kiện `available` ở trên, có tính chuyển động của UE (mục 5.6) |
+| `geometric_visible` | bool | – | $\varepsilon \ge 0^\circ$. Always True in this table |
+| `available` | bool | – | $\varepsilon \ge 30^\circ$ **and** $\mathrm{SNR} \ge 0$ dB (`snr_min_comm_dB`) |
+| `rst_sat_ue_s`, `rst_status`, `rst_lb_s` | | s | RST of the satellite → **this specific UE** link, using the `available` condition above and the UE motion (section 5.6) |
 
 ---
 
-## 3. Bảng `haps_ue.parquet`: HAPS → UE
+## 3. Table `haps_ue.parquet`: HAPS → UE
 
-**Một dòng** = một cặp (UE, thời điểm). Có mọi UE ở mọi bước, vì HAPS luôn nằm cao trên đầu UE.
+**One row** = one (UE, time) pair. Every UE appears at every step, since the HAPS is always high above the UEs.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+| Column | Type | Unit | Meaning and computation |
 |---|---|---|---|
-| `t_idx`, `timestamp`, `ue_id`, `user_type` | | | khóa và loại UE |
+| `t_idx`, `timestamp`, `ue_id`, `user_type` | | | keys and UE type |
 | `haps_ue_distance_m` | float | m | $\lVert \mathbf r_{HAPS} - \mathbf r_{UE}(t) \rVert$ |
-| `elev_deg` | float | độ | góc ngẩng $\theta$ của HAPS nhìn từ UE |
-| `snr_haps_ue_dB` | float | dB | link budget (mục 5.1), có thêm suy hao dư theo xác suất LoS (mục 5.2), preset `HAPS_UE`, ở công suất `p_max_dBm` |
-| `channel_gain` | float | tuyến tính | $g = G_{tx}G_{rx}/L_{total}$, với $L_{total} = L_{FSPL} + P_{LoS}\xi_{LoS} + (1-P_{LoS})\xi_{NLoS}$ (tính theo dB) |
+| `elev_deg` | float | deg | elevation $\theta$ of the HAPS seen from the UE |
+| `snr_haps_ue_dB` | float | dB | link budget (section 5.1) plus excess loss from the LoS probability (section 5.2), preset `HAPS_UE`, at power `p_max_dBm` |
+| `channel_gain` | float | linear | $g = G_{tx}G_{rx}/L_{total}$, with $L_{total} = L_{FSPL} + P_{LoS}\xi_{LoS} + (1-P_{LoS})\xi_{NLoS}$ (in dB) |
 | `noise_power_dBm` | float | dBm | $-174 + 10\log_{10}(2\times10^{7}) + 5.82 = -95.17$ dBm |
 | `bandwidth_hz` | float | Hz | $2\times10^{7}$ |
 | `p_max_dBm` | float | dBm | 40 |
-| `capacity_bps` | float | bit/s | $B\log_2(1+\mathrm{SNR})$ (dùng toàn bộ băng) |
+| `capacity_bps` | float | bit/s | $B\log_2(1+\mathrm{SNR})$ (whole band) |
 | `available` | bool | – | $\mathrm{SNR} \ge 0$ dB |
 
-Bảng này **không có RST**: HAPS đứng yên và luôn phục vụ UE trong vùng, nên RST không có ý nghĩa.
+This table has **no RST**: the HAPS is stationary and always serves the UEs in the area, so RST is meaningless.
 
-**Công suất và băng thông.** `p_max_dBm` là **tổng** công suất phát của nút phát (HAPS: cho mọi beam cộng lại;
-vệ tinh: cho một beam). `snr_*` và `capacity_bps` giả sử một UE dùng toàn bộ $P_{max}$ và toàn bộ băng thông,
-nên đó là **cận trên**. Khi chia cho nhiều UE thì dùng các công thức ở mục 6.
+**Power and bandwidth.** `p_max_dBm` is the **total** transmit power of the transmitter (HAPS: all beams combined;
+satellite: one beam). `snr_*` and `capacity_bps` assume one UE uses all of $P_{max}$ and the whole bandwidth,
+so they are **upper bounds**. When sharing among several UEs, use the formulas in section 6.
 
-### 3b. Bảng `haps_ue_xgain.parquet`: độ lợi nhiễu giữa các beam HAPS
+### 3b. Table `haps_ue_xgain.parquet`: interference gain between HAPS beams
 
-Giả định **kế hoạch tần số**: HAPS phát nhiều beam, mỗi UE được phục vụ có một beam, mọi beam dùng chung băng
-(tái sử dụng tần số toàn phần). Vệ tinh phục vụ UE trực tiếp cũng dùng chung kênh S-band đó (nhiễu chéo tầng).
-Backhaul (FSO / Ka) không gây nhiễu cho truy nhập. Có thể tắt bảng này bằng `--no-xgain`.
+**Frequency plan** assumption: the HAPS transmits several beams, one per served UE, all on the same band
+(full frequency reuse). Satellites serving UEs directly share the same S-band channel (cross-tier interference).
+The backhaul (FSO / Ka) does not interfere with access. Disable this table with `--no-xgain`.
 
-**Một dòng** = (thời điểm, UE nhận $k$, beam nhắm vào UE $j$): $U^2$ dòng mỗi bước. Bảng không có cột `timestamp`
-(nối theo `t_idx`), để giữ kích thước nhỏ.
+**One row** = (time, receiving UE $k$, beam aimed at UE $j$): $U^2$ rows per step. The table has no `timestamp`
+column (join on `t_idx`) to keep it small.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa |
+| Column | Type | Unit | Meaning |
 |---|---|---|---|
-| `t_idx` | int | – | bước thời gian |
-| `ue_id` | int | – | UE nhận $k$ |
-| `beam_ue_id` | int | – | UE $j$ mà beam đang nhắm tới |
-| `channel_gain` | float | tuyến tính | $g_{k\leftarrow j} = g_k\,G(\theta_{jk})/G_{max}$, trong đó $g_k$ = `haps_ue.channel_gain` của UE $k$ và $\theta_{jk}$ = góc tại HAPS giữa hướng tới UE $j$ và hướng tới UE $k$. Khi $j = k$, giá trị bằng đúng `haps_ue.channel_gain` (có kiểm tra validation) |
+| `t_idx` | int | – | time step |
+| `ue_id` | int | – | receiving UE $k$ |
+| `beam_ue_id` | int | – | UE $j$ the beam is aimed at |
+| `channel_gain` | float | linear | $g_{k\leftarrow j} = g_k\,G(\theta_{jk})/G_{max}$, where $g_k$ = `haps_ue.channel_gain` of UE $k$ and $\theta_{jk}$ = angle at the HAPS between the directions to UE $j$ and UE $k$. For $j = k$ the value equals `haps_ue.channel_gain` exactly (checked in validation) |
 
-Mẫu anten là khẩu độ tròn đều của 3GPP TR 38.811 §6.4.1:
+The antenna pattern is the uniform circular aperture of 3GPP TR 38.811 §6.4.1:
 
 ```math
 G(\theta) = G_{max}\,\max\!\Big(4\Big|\frac{J_1(ka\sin\theta)}{ka\sin\theta}\Big|^2,\;10^{-3}\Big),
 \qquad ka = \sqrt{G_{max}},\quad G_{max} = 30\text{ dBi}
 ```
 
-Độ rộng búp 3 dB khoảng 5.9°. Sàn búp phụ −30 dB là giả định. Nhiễu từ **vệ tinh** tới UE $k$: dùng `sat_ue.channel_gain`
-của (vệ tinh, $k$). Cả vùng 10 km nằm trong búp chính của một beam vệ tinh (lệch ≤ ~2°, sai số ≤ ~1.5 dB).
-Không mô hình nhiễu từ các beam phục vụ người dùng ngoài vùng.
+The 3 dB beamwidth is about 5.9°. The −30 dB side-lobe floor is an assumption. Interference from a **satellite** to UE $k$: use `sat_ue.channel_gain`
+of (satellite, $k$). The whole 10 km area lies inside the main lobe of one satellite beam (offset ≤ ~2°, error ≤ ~1.5 dB).
+Interference from beams serving users outside the area is not modelled.
 
 ---
 
-## 4. Bảng `ue.parquet`: người dùng
+## 4. Table `ue.parquet`: users
 
-**Một dòng** = một cặp (UE, thời điểm).
+**One row** = one (UE, time) pair.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+| Column | Type | Unit | Meaning and computation |
 |---|---|---|---|
-| `ue_id`, `t_idx`, `timestamp` | | | khóa |
-| `user_type` | str | – | `critical` (20%) hoặc `normal`. Gán ngẫu nhiên theo seed, không đổi trong suốt mô phỏng |
-| `state` | str | – | trạng thái di chuyển `stationary` / `pedestrian` / `vehicle`, theo chuỗi Markov (mục 5.5) |
-| `e`, `n` | float | m | vị trí $\mathbf p = (e, n)$ trong mặt phẳng ENU, gốc tại điểm chiếu của HAPS. Luôn có $\lVert\mathbf p\rVert \le R_{area} = 10$ km |
-| `lat`, `lon` | float | độ | `pymap3d.enu2geodetic(e, n, 0)`. Độ cao UE = 0 m |
-| `vx`, `vy` | float | m/s | vận tốc $\mathbf v = (v_x, v_y)$ theo hướng Đông và Bắc tại bước $t$. Vị trí bước sau: $\mathbf p(t+1) = \mathbf p(t) + \mathbf v(t)\Delta t$, trừ khi chạm biên |
+| `ue_id`, `t_idx`, `timestamp` | | | keys |
+| `user_type` | str | – | `critical` (20%) or `normal`. Assigned randomly from the seed, constant over the simulation |
+| `state` | str | – | mobility state `stationary` / `pedestrian` / `vehicle`, from a Markov chain (section 5.5) |
+| `e`, `n` | float | m | position $\mathbf p = (e, n)$ in the ENU plane, origin at the HAPS nadir. Always $\lVert\mathbf p\rVert \le R_{area} = 10$ km |
+| `lat`, `lon` | float | deg | `pymap3d.enu2geodetic(e, n, 0)`. UE altitude = 0 m |
+| `vx`, `vy` | float | m/s | velocity $\mathbf v = (v_x, v_y)$ East and North at step $t$. Next position: $\mathbf p(t+1) = \mathbf p(t) + \mathbf v(t)\Delta t$, unless the boundary is hit |
 | `speed` | float | m/s | $\sqrt{v_x^2 + v_y^2}$ |
 | `max_latency_ms` | float | ms | Critical 10, Normal 100 |
 | `min_rate_bps` | float | bit/s | Critical $10^6$, Normal $5\times10^6$ |
 | `reliability` | float | – | Critical 0.99999, Normal 0.99 |
-| `priority` | int | – | Critical 1 (cao nhất), Normal 5 |
+| `priority` | int | – | Critical 1 (highest), Normal 5 |
 
 ---
 
-## 4b. Sensing target: `target`, `haps_target`, `sat_target`
+## 4b. Sensing targets: `target`, `haps_target`, `sat_target`
 
-**Sensing target** là vật thể thụ động (xe, drone...), không có thiết bị vô tuyến, chỉ phản xạ sóng.
-Target tách biệt với UE và có `target_id` riêng. Target di chuyển cùng mô hình Markov với UE (mục 5.5),
-nhưng dùng một luồng ngẫu nhiên riêng. Mỗi target có QoS sensing; QoS này được đổi thành **nhu cầu thời gian chiếu sáng**
-(mục 5.4), để sensing cạnh tranh tài nguyên với truyền thông.
+A **sensing target** is a passive object (vehicle, drone...) with no radio, only reflecting the signal.
+Targets are separate from UEs and have their own `target_id`. Targets move with the same Markov model as UEs (section 5.5),
+but use a separate random stream. Each target has a sensing QoS, converted into an **illumination time demand**
+(section 5.4), so that sensing competes with communication for resources.
 
-**`target.parquet`**: một dòng là một cặp (target, thời điểm).
+**`target.parquet`**: one row per (target, time) pair.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa |
+| Column | Type | Unit | Meaning |
 |---|---|---|---|
-| `target_id`, `t_idx`, `timestamp` | | | khóa |
-| `state`, `e`, `n`, `lat`, `lon`, `vx`, `vy`, `speed` | | | như bảng `ue` |
-| `rcs_m2` | float | m² | RCS $\sigma$ (mặc định 1 m²) |
-| `pd_min` | float | 0–1 | $P_d$ tối thiểu ở $P_{fa} = 10^{-6}$ (0.9) |
-| `range_err_max_m` | float | m | sai số khoảng cách tối đa, áp lên CRLB (1 m) |
-| `revisit_s` | float | s | chu kỳ cập nhật $T_{rev}$: cứ mỗi 0.1 s phải nhìn lại target một lần |
-| `priority` | int | – | 1, ngang UE critical |
+| `target_id`, `t_idx`, `timestamp` | | | keys |
+| `state`, `e`, `n`, `lat`, `lon`, `vx`, `vy`, `speed` | | | as in table `ue` |
+| `rcs_m2` | float | m² | RCS $\sigma$ (default 1 m²) |
+| `pd_min` | float | 0–1 | minimum $P_d$ at $P_{fa} = 10^{-6}$ (0.9) |
+| `range_err_max_m` | float | m | maximum range error, applied to the CRLB (1 m) |
+| `revisit_s` | float | s | revisit period $T_{rev}$: the target must be looked at again every 0.1 s |
+| `priority` | int | – | 1, same as critical UEs |
 
-**`haps_target.parquet`** (monostatic: HAPS phát và thu, $R$ = `haps_target_distance_m`): một dòng là một cặp (target, thời điểm), gồm mọi target ở mọi bước.
-**`sat_target.parquet`** (bistatic: vệ tinh phát, HAPS thu, $R_t$ = `sat_target_distance_m`, $R_r$ = `haps_target_distance_m`): một dòng là một bộ (vệ tinh, target, thời điểm), chỉ lấy các dòng có góc ngẩng vệ tinh nhìn từ target ≥ 20°.
+**`haps_target.parquet`** (monostatic: the HAPS transmits and receives, $R$ = `haps_target_distance_m`): one row per (target, time) pair, every target at every step.
+**`sat_target.parquet`** (bistatic: satellite transmits, HAPS receives, $R_t$ = `sat_target_distance_m`, $R_r$ = `haps_target_distance_m`): one row per (satellite, target, time) tuple, only rows where the satellite elevation seen from the target is ≥ 20°.
 
-| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+| Column | Type | Unit | Meaning and computation |
 |---|---|---|---|
-| `elev_deg` | float | độ | góc ngẩng của nguồn phát (HAPS hoặc vệ tinh) nhìn từ target |
-| `isac_snr_dB` | float | dB | $\mathrm{SNR}_s$ ở dwell tham chiếu $N_pT_p = 0.64$ ms (mục 5.4) |
-| `isac_pd` | float | 0–1 | $P_d$ Swerling 1 ở dwell tham chiếu |
-| `isac_range_crlb_m` | float | m | CRLB $\sigma_R$ ở dwell tham chiếu ($B$ = 20 MHz mono, 30 MHz bi) |
-| `dwell_req_s` | float | s | dwell tối thiểu để đạt **cả** $P_d \ge$ `pd_min` **và** $\sigma_R \le$ `range_err_max_m` |
-| `duty` | float | – | `dwell_req_s / revisit_s`: phần thời gian của nguồn phát bị target này chiếm |
+| `elev_deg` | float | deg | elevation of the transmitter (HAPS or satellite) seen from the target |
+| `isac_snr_dB` | float | dB | $\mathrm{SNR}_s$ at the reference dwell $N_pT_p = 0.64$ ms (section 5.4) |
+| `isac_pd` | float | 0–1 | Swerling 1 $P_d$ at the reference dwell |
+| `isac_range_crlb_m` | float | m | CRLB $\sigma_R$ at the reference dwell ($B$ = 20 MHz mono, 30 MHz bi) |
+| `dwell_req_s` | float | s | minimum dwell to meet **both** $P_d \ge$ `pd_min` **and** $\sigma_R \le$ `range_err_max_m` |
+| `duty` | float | – | `dwell_req_s / revisit_s`: share of the transmitter's time taken by this target |
 | `sensing_feasible` | bool | – | `duty` ≤ 1 |
 
-Với một nguồn phát, tổng `duty` của các target được phục vụ phải ≤ 1, và phần thời gian còn lại dành cho truyền thông.
-Với tham số mặc định: monostatic cần dwell khoảng 2.8–4.3 ms (duty 3–4 %). Bistatic cần 0.26–2.1 s (duty 2.6–21), nên **không khả thi**
-với RCS 1 m². Đây là kết quả vật lý chứ không phải lỗi: tiếng vọng từ vệ tinh ở cách 550–1000 km quá yếu.
+For one transmitter, the total `duty` of the served targets must be ≤ 1; the remaining time is left for communication.
+With the default parameters: monostatic needs a dwell of about 2.8–4.3 ms (duty 3–4 %). Bistatic needs 0.26–2.1 s (duty 2.6–21), so it is **infeasible**
+with RCS 1 m². This is physics, not a bug: the echo from a satellite 550–1000 km away is too weak.
 
 ---
 
-## 5. Công thức chi tiết
+## 5. Detailed formulas
 
-### 5.0 Quỹ đạo và hình học
+### 5.0 Orbits and geometry
 
-SGP4 cho vị trí và vận tốc trong hệ TEME. Đổi sang ECEF bằng phép quay quanh trục $z$ một góc GMST
-(Vallado et al., 2006). Bỏ qua chuyển động cực và chênh lệch UT1−UTC:
+SGP4 gives position and velocity in TEME. Conversion to ECEF is a rotation about the $z$ axis by GMST
+(Vallado et al., 2006). Polar motion and UT1−UTC are neglected:
 
 ```math
 R_3(\theta) = \begin{pmatrix} \cos\theta & \sin\theta & 0 \\ -\sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{pmatrix},
@@ -219,14 +219,14 @@ R_3(\theta) = \begin{pmatrix} \cos\theta & \sin\theta & 0 \\ -\sin\theta & \cos\
 \mathbf v_{ECEF} = R_3(\theta_{GMST})\,\mathbf v_{TEME} - \boldsymbol\omega_E \times \mathbf r_{ECEF}
 ```
 
-với $\boldsymbol\omega_E = (0, 0, 7.2921158553\times10^{-5})$ rad/s. GMST tính theo Meeus (1998):
+with $\boldsymbol\omega_E = (0, 0, 7.2921158553\times10^{-5})$ rad/s. GMST follows Meeus (1998):
 
 ```math
 \theta_{GMST} = 280.46061837^\circ + 360.98564736629^\circ\,(JD - 2451545.0) + 0.000387933^\circ\,T^2 - \frac{T^3}{38\,710\,000}^\circ,
 \qquad T = \frac{JD - 2451545.0}{36525}
 ```
 
-Khoảng cách và góc ngẩng từ một điểm quan sát $\mathbf r_o$ có pháp tuyến WGS84
+Range and elevation from an observer $\mathbf r_o$ with WGS84 normal
 $\hat{\mathbf n} = (\cos\varphi\cos\lambda,\ \cos\varphi\sin\lambda,\ \sin\varphi)$:
 
 ```math
@@ -235,7 +235,7 @@ d = \lVert \mathbf r_{sat} - \mathbf r_o \rVert,
 \varepsilon = \arcsin\!\left(\frac{(\mathbf r_{sat} - \mathbf r_o)\cdot\hat{\mathbf n}}{d}\right)
 ```
 
-### 5.1 Link budget RF
+### 5.1 RF link budget
 
 ```math
 L_{FSPL}\,[\mathrm{dB}] = 20\log_{10}\!\left(\frac{4\pi d f}{c}\right)
@@ -244,10 +244,10 @@ L_{FSPL}\,[\mathrm{dB}] = 20\log_{10}\!\left(\frac{4\pi d f}{c}\right)
 
 ```math
 L_{atm}\,[\mathrm{dB}] = \frac{A_{zen}}{\sin\varepsilon}
-\qquad\text{(cosecant, ITU-R P.618; dùng khi } \varepsilon \gtrsim 10^\circ\text{)}
+\qquad\text{(cosecant law, ITU-R P.618; valid for } \varepsilon \gtrsim 10^\circ\text{)}
 ```
 
-Khi $\varepsilon \le 0^\circ$ (không có đường truyền thẳng), $L_{atm}$ và do đó SNR, `channel_gain` được đặt là NaN, nên liên kết không khả dụng.
+When $\varepsilon \le 0^\circ$ (no line of sight), $L_{atm}$, and hence SNR and `channel_gain`, are set to NaN, so the link is unavailable.
 
 ```math
 L_{total} = L_{FSPL} + L_{atm} + L_{excess}
@@ -261,15 +261,15 @@ N\,[\mathrm{dBm}] = -174 + 10\log_{10} B + NF
 
 ```math
 g = 10^{(G_{tx} + G_{rx} - L_{total})/10}
-\qquad\text{(tuyến tính, cột } \texttt{channel\_gain}\text{)}
+\qquad\text{(linear, column } \texttt{channel\_gain}\text{)}
 ```
 
 ```math
 C = B\log_2\!\left(1 + 10^{\mathrm{SNR}/10}\right)
-\qquad\text{(cận Shannon)}
+\qquad\text{(Shannon bound)}
 ```
 
-### 5.2 Suy hao dư HAPS–UE
+### 5.2 HAPS–UE excess loss
 
 ```math
 P_{LoS}(\theta) = \frac{1}{1 + a\,\exp\!\big(-b(\theta - a)\big)},
@@ -277,35 +277,35 @@ P_{LoS}(\theta) = \frac{1}{1 + a\,\exp\!\big(-b(\theta - a)\big)},
 L_{excess} = P_{LoS}\,\xi_{LoS} + (1 - P_{LoS})\,\xi_{NLoS}
 ```
 
-với $\theta$ là `elev_deg` (độ), $a = 9.61$, $b = 0.16$, $\xi_{LoS} = 1$ dB, $\xi_{NLoS} = 20$ dB.
+with $\theta$ = `elev_deg` (degrees), $a = 9.61$, $b = 0.16$, $\xi_{LoS} = 1$ dB, $\xi_{NLoS} = 20$ dB.
 
-### 5.3 FSO vệ tinh → HAPS
+### 5.3 Satellite → HAPS FSO
 
-**Tham số**
+**Parameters**
 
-| Tham số | Giá trị |
+| Parameter | Value |
 |---|---|
-| Bước sóng | $\lambda = 1550$ nm |
-| Góc phân kỳ | $\theta_{div} = 20$ µrad |
-| Khẩu độ thu | $D_r = 8$ cm |
-| Jitter vệ tinh | $\theta_j = 0.3$ µrad |
-| Lệch vị trí phía thu | $\sigma_{Rd} = 1$ m |
-| Công suất phát | $P_t = 15$ dBm |
-| Hệ số đáp ứng | $\mathcal R = 0.9$ A/W |
-| Độ lệch chuẩn nhiễu | $\sigma_n = 10^{-7}$ A |
-| Hệ số suy hao tầng bình lưu | $\alpha = 0.02$ km⁻¹ |
-| Độ dày tầng bình lưu | $H_{st} = 28$ km |
-| Băng thông | $B = 1550$ MHz |
+| Wavelength | $\lambda = 1550$ nm |
+| Divergence angle | $\theta_{div} = 20$ µrad |
+| Receive aperture | $D_r = 8$ cm |
+| Satellite jitter | $\theta_j = 0.3$ µrad |
+| Receiver position offset | $\sigma_{Rd} = 1$ m |
+| Transmit power | $P_t = 15$ dBm |
+| Responsivity | $\mathcal R = 0.9$ A/W |
+| Noise standard deviation | $\sigma_n = 10^{-7}$ A |
+| Stratospheric attenuation coefficient | $\alpha = 0.02$ km⁻¹ |
+| Stratosphere thickness | $H_{st} = 28$ km |
+| Bandwidth | $B = 1550$ MHz |
 
-Độ dài liên kết $L$ = `sat_haps_distance_m` (slant thật). Góc thiên đỉnh $\zeta = 90^\circ - \varepsilon$.
+Link length $L$ = `sat_haps_distance_m` (true slant range). Zenith angle $\zeta = 90^\circ - \varepsilon$.
 
-**Suy hao tầng bình lưu** (Beer–Lambert):
+**Stratospheric attenuation** (Beer–Lambert):
 
 ```math
 h_a = \exp\!\left(-\alpha H_{st}\sec\zeta\right)
 ```
 
-**Sai lệch hướng (pointing error)**, với $k = 2\pi/\lambda$:
+**Pointing error**, with $k = 2\pi/\lambda$:
 
 ```math
 w_0 = \frac{2\lambda}{\pi\theta_{div}},
@@ -326,10 +326,10 @@ w_{L,eq}^2 = w_L^2\,\frac{\sqrt\pi\,\operatorname{erf}(v)}{2v\,e^{-v^2}}
 \qquad
 \phi = \frac{w_{L,eq}}{2\sigma_s},
 \qquad
-A = A_0 \quad (\mu = 0,\ \text{jitter đối xứng})
+A = A_0 \quad (\mu = 0,\ \text{symmetric jitter})
 ```
 
-**SNR cực đại, PDF và SNR trung bình:**
+**Maximum SNR, PDF and mean SNR:**
 
 ```math
 \gamma_{max} = \left(\frac{\mathcal R\,P_t\,h_a\,A}{\sigma_n}\right)^2
@@ -346,7 +346,7 @@ f_\gamma(\gamma) = \frac{\phi^2}{2\gamma}\left(\frac{\gamma}{\gamma_{max}}\right
 \qquad\rightarrow\ \texttt{fso\_mean\_snr\_dB}
 ```
 
-**Dung lượng ergodic.** Đổi biến $u = (\gamma/\gamma_{max})^{\phi^2/2}$, khi đó $f_\gamma\,d\gamma = du$:
+**Ergodic capacity.** Substituting $u = (\gamma/\gamma_{max})^{\phi^2/2}$ gives $f_\gamma\,d\gamma = du$:
 
 ```math
 C_{FSO} = B\int_0^{\gamma_{max}} \log_2(1+\gamma)\,f_\gamma(\gamma)\,d\gamma
@@ -354,29 +354,29 @@ C_{FSO} = B\int_0^{\gamma_{max}} \log_2(1+\gamma)\,f_\gamma(\gamma)\,d\gamma
 \qquad\rightarrow\ \texttt{fso\_capacity\_bps}
 ```
 
-Tích phân sau khi đổi biến được tính bằng cầu phương Gauss–Legendre 256 điểm. Đã đối chiếu với tích phân trực
-tiếp theo dạng ban đầu: lệch tương đối $< 10^{-6}$.
+The substituted integral is evaluated with 256-point Gauss–Legendre quadrature. Checked against direct integration
+of the original form: relative difference $< 10^{-6}$.
 
-### 5.4 ISAC (phương trình radar; Skolnik, Richards, Willis)
+### 5.4 ISAC (radar equation; Skolnik, Richards, Willis)
 
-Tham số: RCS $\sigma = 1$ m², dwell tham chiếu $N_p = 64$ xung × $T_p = 10$ µs, $P_{fa} = 10^{-6}$,
+Parameters: RCS $\sigma = 1$ m², reference dwell $N_p = 64$ pulses × $T_p = 10$ µs, $P_{fa} = 10^{-6}$,
 $F = 10^{NF/10}$.
 
-**Monostatic** (HAPS phát và thu, $G_t = G_r = 30$ dBi):
+**Monostatic** (HAPS transmits and receives, $G_t = G_r = 30$ dBi):
 
 ```math
 \mathrm{SNR}_s = \frac{P_t\,G_t\,G_r\,\lambda^2\,\sigma\,N_p\,T_p}{(4\pi)^3\,R^4\,k_B\,T_0\,F}
 ```
 
-**Bistatic** (vệ tinh phát với $G_t = 30$ dBi; HAPS thu với $G_r = 30$ dBi):
+**Bistatic** (satellite transmits with $G_t = 30$ dBi; HAPS receives with $G_r = 30$ dBi):
 
 ```math
 \mathrm{SNR}_s = \frac{P_t\,G_t\,G_r\,\lambda^2\,\sigma\,N_p\,T_p}{(4\pi)^3\,R_t^2\,R_r^2\,k_B\,T_0\,F}
 ```
 
-Độ lợi xử lý $N_p B T_p$ triệt tiêu với nhiễu $k_B T_0 B F$, nên $B$ không có mặt trong công thức.
+The processing gain $N_p B T_p$ cancels against the noise $k_B T_0 B F$, so $B$ does not appear in the formula.
 
-**Xác suất phát hiện** (Swerling 1) và **CRLB khoảng cách**:
+**Detection probability** (Swerling 1) and **range CRLB**:
 
 ```math
 P_d = P_{fa}^{\,1/(1 + \mathrm{SNR}_s)},
@@ -386,15 +386,15 @@ P_d = P_{fa}^{\,1/(1 + \mathrm{SNR}_s)},
 B_{rms} = \frac{B}{\sqrt{12}}
 ```
 
-**Từ QoS ra nhu cầu tài nguyên.** SNR yêu cầu là mức chặt hơn trong hai ràng buộc:
+**From QoS to resource demand.** The required SNR is the tighter of the two constraints:
 
 ```math
 \mathrm{SNR}_{req} = \max\!\left(\frac{\ln P_{fa}}{\ln P_{d,\min}} - 1,\;
 \frac{1}{2}\Big(\frac{c}{4\pi B_{rms}\,\sigma_{R,\max}}\Big)^2\right)
 ```
 
-Với $P_{d,\min} = 0.9$, $P_{fa} = 10^{-6}$ thì ràng buộc $P_d$ chặt hơn: $\mathrm{SNR}_{req} = 21.14$ dB.
-$\mathrm{SNR}_s$ tỉ lệ thuận với thời gian tích lũy kết hợp $N_pT_p$, nên:
+With $P_{d,\min} = 0.9$ and $P_{fa} = 10^{-6}$ the $P_d$ constraint is tighter: $\mathrm{SNR}_{req} = 21.14$ dB.
+$\mathrm{SNR}_s$ is proportional to the coherent integration time $N_pT_p$, so:
 
 ```math
 T_{dwell} = N_pT_p\,\frac{\mathrm{SNR}_{req}}{\mathrm{SNR}_s},
@@ -402,11 +402,11 @@ T_{dwell} = N_pT_p\,\frac{\mathrm{SNR}_{req}}{\mathrm{SNR}_s},
 \text{duty} = \frac{T_{dwell}}{T_{rev}}
 ```
 
-Không tính clutter từ mặt đất, nên $\mathrm{SNR}_s$ thực tế sẽ thấp hơn.
+Ground clutter is not modelled, so the real $\mathrm{SNR}_s$ will be lower.
 
-### 5.5 Chuyển động UE (chuỗi Markov rời rạc, $\Delta t = 1$ s)
+### 5.5 UE mobility (discrete Markov chain, $\Delta t = 1$ s)
 
-Trạng thái $s \in \{\text{stationary}, \text{pedestrian}, \text{vehicle}\}$:
+State $s \in \{\text{stationary}, \text{pedestrian}, \text{vehicle}\}$:
 
 ```math
 \Pr\{s(t+1) = j \mid s(t) = i\} = P_{ij},
@@ -414,8 +414,8 @@ Trạng thái $s \in \{\text{stationary}, \text{pedestrian}, \text{vehicle}\}$:
 P = \begin{pmatrix} 0.980 & 0.015 & 0.005 \\ 0.020 & 0.970 & 0.010 \\ 0.010 & 0.020 & 0.970 \end{pmatrix}
 ```
 
-Trạng thái ban đầu lấy theo phân bố dừng $\boldsymbol\pi P = \boldsymbol\pi$, nên $\boldsymbol\pi = (0.452,\ 0.355,\ 0.194)$.
-Mỗi khi đổi trạng thái, UE nhận tốc độ mới $\lVert\mathbf v\rVert \sim \mathcal U[0,0],\ \mathcal U[1,2],\ \mathcal U[10,20]$ m/s.
+The initial state is drawn from the stationary distribution $\boldsymbol\pi P = \boldsymbol\pi$, so $\boldsymbol\pi = (0.452,\ 0.355,\ 0.194)$.
+At every state change the UE draws a new speed $\lVert\mathbf v\rVert \sim \mathcal U[0,0],\ \mathcal U[1,2],\ \mathcal U[10,20]$ m/s.
 
 ```math
 \psi(t+1) = \psi(t) + \mathcal N\!\left(0,\ (10^\circ)^2\right),
@@ -423,7 +423,7 @@ Mỗi khi đổi trạng thái, UE nhận tốc độ mới $\lVert\mathbf v\rVe
 \mathbf p(t+1) = \mathbf p(t) + \mathbf v(t)\,\Delta t
 ```
 
-Phản xạ gương khi $\lVert\mathbf p\rVert > R_{area}$, với $\hat{\mathbf n} = \mathbf p/\lVert\mathbf p\rVert$:
+Mirror reflection when $\lVert\mathbf p\rVert > R_{area}$, with $\hat{\mathbf n} = \mathbf p/\lVert\mathbf p\rVert$:
 
 ```math
 \mathbf p \leftarrow \hat{\mathbf n}\,\big(2R_{area} - \lVert\mathbf p\rVert\big),
@@ -436,58 +436,58 @@ Phản xạ gương khi $\lVert\mathbf p\rVert > R_{area}$, với $\hat{\mathbf 
 ```math
 \mathrm{RST}(t_k) = t_{exit} - t_k,
 \qquad
-t_{exit} = \min\{\, t_m > t_k : \text{liên kết không còn available tại } t_m \,\}
+t_{exit} = \min\{\, t_m > t_k : \text{the link is no longer available at } t_m \,\}
 ```
 
-- Thời điểm rời thật $t^\star$ nằm trong $(t_{exit} - \Delta t,\ t_{exit}]$, nên
-  $0 \le \mathrm{RST} - (t^\star - t_k) < \Delta t$. Đã kiểm tra bằng skyfield với bước 0.1 s: lệch từ 0 tới 0.9 s.
-- Nếu khoảng phục vụ còn kéo dài tới mẫu cuối cùng $t_{last}$ thì không biết $t_{exit}$:
+- The true exit time $t^\star$ lies in $(t_{exit} - \Delta t,\ t_{exit}]$, so
+  $0 \le \mathrm{RST} - (t^\star - t_k) < \Delta t$. Checked with skyfield at 0.1 s steps: offsets from 0 to 0.9 s.
+- If the service interval lasts until the last sample $t_{last}$, $t_{exit}$ is unknown:
 
 ```math
 \mathrm{RST} = \text{NaN},\qquad \texttt{rst\_status} = 2,\qquad \texttt{rst\_lb\_s} = t_{last} + \Delta t - t_k \;\le\; \mathrm{RST}_{true}
 ```
 
-- Với Sat–UE, điều kiện "available" được tính lại ở mỗi bước theo vị trí mới của UE.
+- For Sat–UE, the "available" condition is re-evaluated at every step from the UE's new position.
 
 ---
 
-## 6. Các đại lượng không có sẵn: cách suy ra từ dữ liệu
+## 6. Quantities not stored: how to derive them from the data
 
-Ký hiệu: $g$ = `channel_gain` (tuyến tính), $N$ = `noise_power_dBm`, $B$ = `bandwidth_hz`,
-$p$ là công suất phát (dBm khi viết $p_{\mathrm{dBm}}$, W khi tuyến tính).
+Notation: $g$ = `channel_gain` (linear), $N$ = `noise_power_dBm`, $B$ = `bandwidth_hz`,
+$p$ is the transmit power (dBm when written $p_{\mathrm{dBm}}$, W when linear).
 
-| Cần | Cách tính từ các cột hiện có |
+| Needed | How to compute it from the existing columns |
 |---|---|
-| **SNR ở công suất $p$ khác $P_{max}$** | $\mathrm{SNR_{dB}}(p) = p_{\mathrm{dBm}} + 10\log_{10} g - N$ (bảng `sat_haps` dùng các cột `rf_*` tương ứng) |
-| **Công suất nhận** | $P_{rx}\,[\mathrm{dBm}] = p_{\mathrm{dBm}} + 10\log_{10} g$ |
-| **SINR khi nhiều nút dùng chung băng** | UE $k$ được HAPS phục vụ bằng beam $k$ với công suất $p_k$: $\mathrm{SINR}_k = \dfrac{p_k\,g_{k\leftarrow k}}{N + \sum_{j\neq k} p_j\,g_{k\leftarrow j} + \sum_{s} p_s\,g_{s,k}}$ (tuyến tính). $g_{k\leftarrow j}$ lấy từ `haps_ue_xgain`; $g_{s,k}$ là `sat_ue.channel_gain` của các vệ tinh $s$ đang phát cho UE khác trên cùng kênh. Với UE được vệ tinh phục vụ thì làm tương tự, đổi vai trò hai bên. Ràng buộc công suất HAPS: $\sum_k p_k \le P_{max}$ |
-| **Tốc độ khi chia băng** | $R_i = B_i\log_2\!\left(1 + \dfrac{p_i\,g_i}{N_0 B_i}\right)$, với $N_0\,[\mathrm{dBm/Hz}] = N - 10\log_{10}B$ |
-| **Công suất tối thiểu để đạt `min_rate_bps`** | $p_{i,min} = \left(2^{R_{min}/B_i} - 1\right)\dfrac{N_0 B_i}{g_i}$ |
-| **Dung lượng đầu-cuối qua HAPS** | $\min\!\big(C_{backhaul}(t),\ \sum_i R_i(t)\big)$, với $C_{backhaul}$ = `fso_capacity_bps` hoặc `rf_capacity_bps` của vệ tinh mà HAPS chọn tại $t$ |
-| **Trễ lan truyền** (để so với `max_latency_ms`) | $\tau = d/c$. Qua HAPS: $\tau = (d_{Sat\text{–}HAPS} + d_{HAPS\text{–}UE})/c$. Trực tiếp: $\tau = d_{Sat\text{–}UE}/c$. Không tính trễ xử lý hay hàng đợi |
-| **Dịch Doppler** | nối với `sat_haps` theo (`t_idx`, `sat_id`) để lấy $\mathbf v_{sat}$: $f_D = -\dfrac{\mathbf v_{sat}\cdot\hat{\mathbf u}}{\lambda}$, $\hat{\mathbf u} = \dfrac{\mathbf r_{sat} - \mathbf r_{rx}}{\lVert\mathbf r_{sat} - \mathbf r_{rx}\rVert}$. UE đi chậm ($\le 20$ m/s) nên có thể bỏ qua vận tốc UE |
-| **Vị trí ECEF của UE** | `pymap3d.geodetic2ecef(lat, lon, 0)` từ bảng `ue` |
-| **Vị trí vệ tinh trong `sat_ue`** | nối với `sat_haps` theo (`t_idx`, `sat_id`). Vệ tinh có $\varepsilon \ge 20^\circ$ nhìn từ UE (cách HAPS $\le 10$ km) thì luôn có trong `sat_haps` |
-| **Góc thiên đỉnh** | $\zeta = 90^\circ - \varepsilon$ |
-| **Fading tức thời** | $g_{inst} = g\,\lvert h\rvert^2$, với $h = \sqrt{\tfrac{K}{K+1}} + \sqrt{\tfrac{1}{K+1}}\,\mathcal{CN}(0,1)$, nên $\mathbb E\lvert h\rvert^2 = 1$ (`rf_link.rician_power_gain`) |
-| **Shadowing** | $\mathrm{SNR_{dB}} + X$, với $X \sim \mathcal N(0, \sigma_{sh}^2)$ [dB] (`rf_link.shadowing_db`) |
-| **SNR tức thời của FSO** | $\gamma = \gamma_{max}\,U^{2/\phi^2}$, $U \sim \mathcal U(0,1)$. $\phi$ lấy từ `fso_sat_haps.pointing_error(L)` |
-| **$P_d$ với mục tiêu Swerling 0** | xấp xỉ Albersheim: `isac.pd_albersheim(isac_snr_dB)` |
-| **Thời điểm handover** | $t_{HO} = t + \mathrm{RST}(t)$ của vệ tinh đang dùng. Vệ tinh thay thế: chọn trong các vệ tinh có `available` = True tại $t_{HO}$ (ví dụ RST lớn nhất) |
-| **RST khi bị censored** | chỉ biết $\mathrm{RST} \ge$ `rst_lb_s`. Không nên thay bằng `rst_lb_s` như giá trị thật; nên xử lý như dữ liệu censored trong phân tích sống còn (survival analysis), hoặc chạy mô phỏng dài hơn |
-| **Số vệ tinh khả dụng tại $t$** | $\lvert\{\texttt{sat\_id} : \texttt{available}\}\rvert$ theo `t_idx` (bảng `sat_haps`, hoặc `sat_ue` cho từng UE) |
+| **SNR at a power $p$ other than $P_{max}$** | $\mathrm{SNR_{dB}}(p) = p_{\mathrm{dBm}} + 10\log_{10} g - N$ (table `sat_haps` uses the corresponding `rf_*` columns) |
+| **Received power** | $P_{rx}\,[\mathrm{dBm}] = p_{\mathrm{dBm}} + 10\log_{10} g$ |
+| **SINR when several nodes share the band** | UE $k$ served by the HAPS with beam $k$ at power $p_k$: $\mathrm{SINR}_k = \dfrac{p_k\,g_{k\leftarrow k}}{N + \sum_{j\neq k} p_j\,g_{k\leftarrow j} + \sum_{s} p_s\,g_{s,k}}$ (linear). $g_{k\leftarrow j}$ comes from `haps_ue_xgain`; $g_{s,k}$ is `sat_ue.channel_gain` of the satellites $s$ transmitting to other UEs on the same channel. For a UE served by a satellite, swap the roles. HAPS power constraint: $\sum_k p_k \le P_{max}$ |
+| **Rate with a bandwidth share** | $R_i = B_i\log_2\!\left(1 + \dfrac{p_i\,g_i}{N_0 B_i}\right)$, with $N_0\,[\mathrm{dBm/Hz}] = N - 10\log_{10}B$ |
+| **Minimum power to reach `min_rate_bps`** | $p_{i,min} = \left(2^{R_{min}/B_i} - 1\right)\dfrac{N_0 B_i}{g_i}$ |
+| **End-to-end capacity through the HAPS** | $\min\!\big(C_{backhaul}(t),\ \sum_i R_i(t)\big)$, with $C_{backhaul}$ = `fso_capacity_bps` or `rf_capacity_bps` of the satellite the HAPS uses at $t$ |
+| **Propagation delay** (to compare with `max_latency_ms`) | $\tau = d/c$. Through the HAPS: $\tau = (d_{Sat\text{–}HAPS} + d_{HAPS\text{–}UE})/c$. Direct: $\tau = d_{Sat\text{–}UE}/c$. Processing and queueing delays not included |
+| **Doppler shift** | join with `sat_haps` on (`t_idx`, `sat_id`) to get $\mathbf v_{sat}$: $f_D = -\dfrac{\mathbf v_{sat}\cdot\hat{\mathbf u}}{\lambda}$, $\hat{\mathbf u} = \dfrac{\mathbf r_{sat} - \mathbf r_{rx}}{\lVert\mathbf r_{sat} - \mathbf r_{rx}\rVert}$. UEs are slow ($\le 20$ m/s), so their velocity can be ignored |
+| **UE position in ECEF** | `pymap3d.geodetic2ecef(lat, lon, 0)` from table `ue` |
+| **Satellite position in `sat_ue`** | join with `sat_haps` on (`t_idx`, `sat_id`). A satellite with $\varepsilon \ge 20^\circ$ seen from a UE ($\le 10$ km from the HAPS) is always present in `sat_haps` |
+| **Zenith angle** | $\zeta = 90^\circ - \varepsilon$ |
+| **Instantaneous fading** | $g_{inst} = g\,\lvert h\rvert^2$, with $h = \sqrt{\tfrac{K}{K+1}} + \sqrt{\tfrac{1}{K+1}}\,\mathcal{CN}(0,1)$, so $\mathbb E\lvert h\rvert^2 = 1$ (`rf_link.rician_power_gain`) |
+| **Shadowing** | $\mathrm{SNR_{dB}} + X$, with $X \sim \mathcal N(0, \sigma_{sh}^2)$ [dB] (`rf_link.shadowing_db`) |
+| **Instantaneous FSO SNR** | $\gamma = \gamma_{max}\,U^{2/\phi^2}$, $U \sim \mathcal U(0,1)$. $\phi$ from `fso_sat_haps.pointing_error(L)` |
+| **$P_d$ for a Swerling 0 target** | Albersheim approximation: `isac.pd_albersheim(isac_snr_dB)` |
+| **Handover time** | $t_{HO} = t + \mathrm{RST}(t)$ of the satellite in use. Replacement satellite: pick among the satellites with `available` = True at $t_{HO}$ (e.g. largest RST) |
+| **Censored RST** | only $\mathrm{RST} \ge$ `rst_lb_s` is known. Do not substitute `rst_lb_s` as the true value; treat it as censored data (survival analysis), or run a longer simulation |
+| **Number of usable satellites at $t$** | $\lvert\{\texttt{sat\_id} : \texttt{available}\}\rvert$ per `t_idx` (table `sat_haps`, or `sat_ue` per UE) |
 
 ---
 
 ## 7. `metadata.json`
 
-| Khóa | Nội dung |
+| Key | Content |
 |---|---|
-| `config` | toàn bộ tham số của lần chạy: file quỹ đạo, thời điểm bắt đầu, thời lượng, dt, số UE, seed, vị trí HAPS, các ngưỡng |
-| `orbit_snapshot` | đường dẫn và SHA-256 của file quỹ đạo, số vệ tinh nạp vào / giữ lại, `rejected` (ID: lý do bị loại) |
-| `ue_config` | tham số mobility (ma trận $P$, tốc độ, QoS) |
-| `presets` | tham số vô tuyến, FSO và ISAC đã dùng |
-| `radio_notes` | ý nghĩa của `p_max_dBm`, kế hoạch tần số, cách lấy độ lợi nhiễu |
-| `units`, `rst_status`, `assumptions` | quy ước |
-| `row_counts` | số dòng của từng bảng |
-| `validation` | kết quả kiểm tra tự động: NaN/Inf, tính liên tục quỹ đạo, SNR theo khoảng cách, RST, khả dụng ⊆ nhìn thấy, UE trong vùng |
+| `config` | all run parameters: orbit file, start time, duration, dt, number of UEs, seed, HAPS position, thresholds |
+| `orbit_snapshot` | path and SHA-256 of the orbit file, number of satellites loaded / kept, `rejected` (ID: rejection reason) |
+| `ue_config` | mobility parameters (matrix $P$, speeds, QoS) |
+| `presets` | radio, FSO and ISAC parameters used |
+| `radio_notes` | meaning of `p_max_dBm`, frequency plan, how to obtain interference gains |
+| `units`, `rst_status`, `assumptions` | conventions |
+| `row_counts` | number of rows per table |
+| `validation` | automatic checks: NaN/Inf, orbit continuity, SNR vs range, RST, available ⊆ visible, UEs inside the area |
