@@ -17,7 +17,7 @@ Với mỗi bước thời gian (mặc định 1 s), repo tính:
 | **Quỹ đạo vệ tinh** | vị trí, vận tốc (ECEF), khoảng cách, góc ngẩng, góc phương vị của từng vệ tinh Starlink so với HAPS và so với từng UE |
 | **Người dùng (UE)** | quỹ đạo di chuyển theo **chuỗi Markov** (đứng yên / đi bộ / xe), nhãn **Critical / Normal** và hồ sơ QoS (độ trễ, tốc độ tối thiểu, độ tin cậy, mức ưu tiên) |
 | **Kênh truyền** | SNR, độ lợi kênh, công suất nhiễu, băng thông, công suất phát tối đa và dung lượng của 3 loại liên kết: vệ tinh → HAPS (lưu **cả FSO lẫn RF**), vệ tinh → UE và HAPS → UE |
-| **ISAC** | SNR sensing, xác suất phát hiện, sai số đo khoảng cách (CRLB): HAPS monostatic và vệ tinh → HAPS bistatic |
+| **ISAC** | sensing **target** riêng (vật thể thụ động, có QoS: $P_d$ ≥ 0.9, sai số ≤ 1 m, chu kỳ 100 ms): SNR sensing, xác suất phát hiện, CRLB, và **dwell / duty** cần để đạt QoS. HAPS monostatic và vệ tinh → HAPS bistatic |
 | **Remaining Service Time (RST)** | thời gian còn lại mà vệ tinh còn phục vụ được HAPS / từng UE, có đánh dấu trường hợp bị cắt ở cuối cửa sổ mô phỏng (censored) |
 | **Khả dụng** | phân biệt *nhìn thấy về hình học* (góc ngẩng ≥ 0°) với *liên lạc được* (góc ngẩng ≥ 30°, SNR ≥ ngưỡng) |
 
@@ -85,7 +85,11 @@ Cần file **CSV** (mở bằng Excel) thay vì Parquet? Dùng [`notebooks/run_o
 | `--start` | thời điểm bắt đầu, UTC, ISO 8601 |
 | `--duration` | thời lượng [s] |
 | `--n-ue` | số UE |
+| `--n-target` | số sensing target (mặc định 10) |
 | `--seed` | seed ngẫu nhiên |
+| `--qos` | `default` hoặc `high`. Preset `high` là tải cao: tổng nhu cầu (khoảng 1.1 Gbps với 50 UE) bằng khoảng 73 % dung lượng truy nhập của HAPS. Chỉ `min_rate_bps` thay đổi: critical 10 Mbps, normal 25 Mbps |
+| `--no-xgain` | không sinh bảng nhiễu `haps_ue_xgain` |
+| `--episodes` | N > 1: sinh N episode vào `OUT/ep_000`, …; episode i dùng seed + i và bắt đầu muộn hơn i × duration. Giữ N × duration trong khoảng 3 ngày tính từ epoch TLE |
 | `--fmt` | `parquet` hoặc `csv` |
 | `--chunk` | số giây mỗi khối (mặc định 600; `0` = không chia) |
 | `--out` | thư mục kết quả |
@@ -106,9 +110,13 @@ curl -o data/starlink_$(date -u +%Y%m%dT%H%M%SZ).json \
 | File | Mỗi dòng là | Nội dung chính |
 |---|---|---|
 | `sat_haps.parquet` | (vệ tinh, t), góc ngẩng nhìn từ HAPS ≥ 20° | vị trí và vận tốc vệ tinh, vị trí HAPS, khoảng cách, góc ngẩng / phương vị, `geometric_visible`, `available`, RST, backhaul **FSO** (`fso_capacity_bps`, `fso_mean_snr_dB`, `fso_gamma_max_dB`) và **RF** (`rf_snr_dB`, `rf_capacity_bps`, `rf_channel_gain`, `rf_noise_power_dBm`, `rf_bandwidth_hz`, `rf_p_max_dBm`) |
-| `sat_ue.parquet` | (vệ tinh, UE, t), góc ngẩng nhìn từ UE ≥ 20° | khoảng cách, góc ngẩng, `snr_sat_ue_dB`, `channel_gain`, `noise_power_dBm`, `bandwidth_hz`, `p_max_dBm`, `capacity_bps`, `available`, RST, ISAC bistatic |
-| `haps_ue.parquet` | (UE, t) | khoảng cách, góc ngẩng, `snr_haps_ue_dB`, các đầu vào cho power allocation, `capacity_bps`, ISAC monostatic |
+| `sat_ue.parquet` | (vệ tinh, UE, t), góc ngẩng nhìn từ UE ≥ 20° | khoảng cách, góc ngẩng, `snr_sat_ue_dB`, `channel_gain`, `noise_power_dBm`, `bandwidth_hz`, `p_max_dBm`, `capacity_bps`, `available`, RST |
+| `haps_ue.parquet` | (UE, t) | khoảng cách, góc ngẩng, `snr_haps_ue_dB`, các đầu vào cho power allocation, `capacity_bps` |
 | `ue.parquet` | (UE, t) | quỹ đạo (ENU và lat/lon), vận tốc, trạng thái di chuyển, `user_type`, QoS |
+| `target.parquet` | (target, t) | quỹ đạo sensing target, `rcs_m2`, QoS sensing (`pd_min`, `range_err_max_m`, `revisit_s`, `priority`) |
+| `haps_target.parquet` | (target, t) | ISAC monostatic: `isac_snr_dB`, `isac_pd`, `isac_range_crlb_m`, `dwell_req_s`, `duty`, `sensing_feasible` |
+| `sat_target.parquet` | (vệ tinh, target, t), góc ngẩng nhìn từ target ≥ 20° | ISAC bistatic, cùng các cột như trên |
+| `haps_ue_xgain.parquet` | (t, UE nhận, beam nhắm UE j) | độ lợi nhiễu giữa các beam HAPS (mẫu anten 3GPP TR 38.811), để tính SINR và cấp phát công suất |
 | `metadata.json` | – | cấu hình, seed, file quỹ đạo và SHA-256, vệ tinh bị loại, preset, đơn vị, giả định, kết quả validation |
 | `validation.png` | – | số vệ tinh khả dụng, khoảng cách vệ tinh–HAPS, SNR, RST, quỹ đạo UE, phân bố SNR theo loại UE |
 
@@ -122,7 +130,8 @@ curl -o data/starlink_$(date -u +%Y%m%dT%H%M%SZ).json \
   - `0`: không phục vụ;
   - `1`: đang phục vụ, `rst_*_s` chính xác tới 1 bước thời gian;
   - `2`: censored, vẫn phục vụ ở cuối cửa sổ; `rst_lb_s` là cận dưới.
-- Các cột SNR tính ở `p_max_dBm`. Với công suất p bất kỳ: SNR = p · `channel_gain` / nhiễu.
+- Các cột SNR tính ở `p_max_dBm`, là **tổng** công suất của nút phát; tức là cận trên khi một UE dùng hết. Với công suất p bất kỳ: SNR = p · `channel_gain` / nhiễu.
+- Kế hoạch tần số (giả định): beam HAPS và beam vệ tinh trực tiếp dùng chung kênh S-band. SINR tính theo mục 6 của [`docs/DATA_DICTIONARY.md`](docs/DATA_DICTIONARY.md).
 - Cả hai bảng vệ tinh chỉ lưu dòng có góc ngẩng ≥ 20° (`row_min_elev_deg`). Dải này đầy đủ, không thiếu
   vệ tinh nào (đã đối chiếu với skyfield). Ngưỡng khả dụng là 30°.
 
@@ -143,7 +152,7 @@ Dung lượng tăng theo thời lượng × số UE: khoảng 1.1 GB Parquet (ho
 | `haps_ue.py` | HAPS; chuyển động Markov của UE, hướng đi random walk, phản xạ ở biên; hồ sơ QoS Critical / Normal |
 | `rf_link.py` | link budget, FSPL, suy hao khí quyển (cosecant), xác suất LoS Al-Hourani (HAPS–UE), shadowing, fading Rician, SINR, dung lượng Shannon |
 | `fso_sat_haps.py` | FSO vệ tinh → HAPS: suy hao tầng bình lưu Beer–Lambert, mô hình sai lệch hướng (Le et al., IEEE TAES 2023), dung lượng ergodic tính bằng phép đổi biến chính xác (không NaN), SNR trung bình |
-| `isac.py` | phương trình radar: HAPS monostatic (R⁴) và vệ tinh → HAPS bistatic (Rt²Rr²); P_d Swerling 1 / Albersheim; CRLB khoảng cách |
+| `isac.py` | phương trình radar: HAPS monostatic (R⁴) và vệ tinh → HAPS bistatic (Rt²Rr²); P_d Swerling 1 / Albersheim; CRLB khoảng cách; QoS sensing → dwell / duty |
 | `rst.py` | RST có xử lý censored; phân biệt nhìn thấy và khả dụng; hỗ trợ UE di chuyển |
 | `build_dataset.py` | ghép dữ liệu, validation, biểu đồ, dòng lệnh |
 | `viz.py` | hình động bầu trời nhìn từ HAPS, UE di chuyển, quỹ đạo 3D (plotly), timeline khả dụng. `greedy_selection` là một chính sách chọn vệ tinh **chỉ để minh họa** |
@@ -152,10 +161,11 @@ Dung lượng tăng theo thời lượng × số UE: khoảng 1.1 GB Parquet (ho
 
 | Hạng mục | Giá trị | Nguồn / ghi chú |
 |---|---|---|
-| HAPS–UE | 2 GHz, 600 MHz, 40 dBm, anten mảng HAPS 30 dBi, N = −80.4 dBm | 30 dBi tương ứng mảng khoảng 256 phần tử |
+| HAPS–UE | 2 GHz, **20 MHz**, 40 dBm, anten mảng HAPS 30 dBi, NF 5.82 dB → N = −95.2 dBm | 20 MHz: kênh LTE/NR thường dùng cho HAPS làm trạm gốc IMT (HIBS, WRC-23) ở băng dưới 2.7 GHz; báo cáo gốc dùng 600 MHz, không thực tế ở 2 GHz. 30 dBi tương ứng mảng khoảng 256 phần tử |
 | Vệ tinh–UE | 2 GHz, 30 MHz, EIRP 78.77 dBm (30 dBi), UE 0 dBi, NF 7 dB | 3GPP TR 38.821 LEO-600 S-band; **cần đối chiếu lại với TR** |
-| Vệ tinh–HAPS (RF) | 20 GHz, 400 MHz, 40 dBm, 38.5 / 40 dBi | giả định |
+| Vệ tinh–HAPS (RF) | 20 GHz, 400 MHz, EIRP 60 dBm (P_tx 21.5 dBm, 38.5 dBi), HAPS thu 40 dBi, NF 2 dB → 1.1–2.2 Gbps | phía vệ tinh theo 3GPP TR 38.821 LEO-600 Ka (**cần đối chiếu lại với TR**); phía HAPS là giả định |
 | Vệ tinh–HAPS (FSO) | λ = 1550 nm, θ_div = 20 µrad, P_t = 15 dBm, B = 1550 MHz, D_r = 8 cm, α = 0.02 /km, H_st = 28 km | σ_Rd = 1 m và hệ số đáp ứng 0.9 A/W **chưa rõ nguồn** |
-| ISAC | RCS 1 m², N_p = 64, T_p = 10 µs, P_fa = 10⁻⁶, khả thi khi SNR ≥ 13 dB | chưa tính clutter mặt đất |
+| ISAC | 10 target, RCS 1 m², dwell tham chiếu N_p = 64 × T_p = 10 µs, P_fa = 10⁻⁶. QoS: P_d ≥ 0.9, CRLB ≤ 1 m, chu kỳ 100 ms (SNR yêu cầu 21.14 dB). Khả thi khi duty ≤ 1 | giả định; chưa tính clutter mặt đất. Bistatic không khả thi với RCS 1 m² |
 | Chuyển động UE | tốc độ 0 / 1–2 / 10–20 m/s; ma trận chuyển trạng thái `haps_ue.DEFAULT_P` | cho bước 1 s |
-| QoS | Critical: 10 ms, 1 Mbps, 99.999 %, ưu tiên 1. Normal: 100 ms, 5 Mbps, 99 %, ưu tiên 5 | tham khảo 3GPP TS 22.261 / 23.501 |
+| QoS | Critical: 10 ms, 1 Mbps, 99.999 %, ưu tiên 1. Normal: 100 ms, 5 Mbps, 99 %, ưu tiên 5. Preset `high`: 10 / 25 Mbps | tham khảo 3GPP TS 22.261 / 23.501; preset `high` là giả định |
+| Nhiễu | HAPS đa beam, tái dùng tần số toàn phần, mẫu Bessel 30 dBi, sàn búp phụ −30 dB; vệ tinh dùng chung kênh | giả định |

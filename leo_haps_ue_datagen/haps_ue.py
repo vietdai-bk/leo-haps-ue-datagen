@@ -23,6 +23,15 @@ QOS_PROFILES = {
     "critical": dict(max_latency_ms=10.0, min_rate_bps=1e6, reliability=0.99999, priority=1),
     "normal": dict(max_latency_ms=100.0, min_rate_bps=5e6, reliability=0.99, priority=5),
 }
+# "high" load: demand close to capacity so allocation decisions matter. Only min_rate_bps changes.
+# HAPS 20 MHz, 50 full-reuse beams at equal power: SINR -4..12 dB, 10-79 Mbps per UE (median ~22), sum ~1.5 Gbps.
+# 10 x 10 + 40 x 25 Mbps = 1.1 Gbps (~73 % of that sum), and about half the normal UEs miss 25 Mbps at equal
+# power, so meeting QoS depends on power allocation / association.
+QOS_PRESETS = {
+    "default": QOS_PROFILES,
+    "high": {"critical": dict(QOS_PROFILES["critical"], min_rate_bps=10e6),
+             "normal": dict(QOS_PROFILES["normal"], min_rate_bps=25e6)},
+}
 
 
 @dataclass
@@ -65,7 +74,7 @@ def _draw_speed(rng, states):
 
 
 def simulate_ue(n_ue=50, n_steps=600, dt_s=1.0, radius_m=10e3, P=DEFAULT_P, p_critical=0.2,
-                heading_sigma_deg=10.0, seed=0):
+                heading_sigma_deg=10.0, seed=0, qos=QOS_PROFILES):
     """Discrete-time Markov mobility in a disc of radius radius_m.
 
     Each step: state_{k+1} ~ P[state_k, :]; on a state change a new speed is drawn
@@ -125,7 +134,7 @@ def simulate_ue(n_ue=50, n_steps=600, dt_s=1.0, radius_m=10e3, P=DEFAULT_P, p_cr
     return dict(ue_id=np.arange(n_ue), user_type=user_type, state=state, pos=pos, vel=vel,
                 config=dict(n_ue=n_ue, n_steps=n_steps, dt_s=dt_s, radius_m=radius_m, P=P.tolist(),
                             p_critical=p_critical, heading_sigma_deg=heading_sigma_deg, seed=seed,
-                            speed_range=SPEED_RANGE, qos=QOS_PROFILES, assumptions="simulation"))
+                            speed_range=SPEED_RANGE, qos=qos, assumptions="simulation"))
 
 
 def ue_geodetic(pos, haps, t=None):
@@ -142,7 +151,7 @@ def ue_ecef(pos, haps, t=None):
 
 def ue_table(sim, haps, times=None):
     """Long-format columns: ue_id, t_idx, timestamp, user_type, state, e, n, lat, lon, vx, vy, speed,
-    plus QoS columns from QOS_PROFILES."""
+    plus QoS columns from the profile the simulation used (sim["config"]["qos"])."""
     T, n = sim["state"].shape
     lat, lon = ue_geodetic(sim["pos"], haps)
     ut = np.tile(sim["user_type"], T)
@@ -154,6 +163,7 @@ def ue_table(sim, haps, times=None):
                 speed=np.linalg.norm(sim["vel"], axis=-1).ravel())
     if times is not None:
         cols["timestamp"] = np.repeat(np.asarray(times)[:T], n)
-    for key in QOS_PROFILES["normal"]:
-        cols[key] = np.array([QOS_PROFILES[u][key] for u in ut])
+    qos = sim["config"]["qos"]
+    for key in qos["normal"]:
+        cols[key] = np.array([qos[u][key] for u in ut])
     return cols

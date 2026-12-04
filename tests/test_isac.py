@@ -55,3 +55,18 @@ def test_fso_mean_snr_matches_pdf():
         num, _ = quad(lambda g: g * F.snr_pdf(g, L, z), 0, gm, limit=500)
         assert np.isclose(F.mean_snr(L, z), num, rtol=1e-4)
         assert F.mean_snr(L, z) <= gm
+
+
+def test_dwell_meets_qos():
+    q = I.SENSING_QOS
+    # Pd >= 0.9 at Pfa 1e-6 (Swerling 1) needs ~21.1 dB; CRLB <= 1 m is looser at 20 MHz / 30 MHz
+    assert np.isclose(I.snr_req_db(I.HAPS_MONO["B_hz"]), 21.14, atol=0.01)
+    for p, snr in ((I.HAPS_MONO, I.snr_monostatic_db(21e3)), (I.SAT_HAPS_BI, I.snr_bistatic_db(600e3, 21e3))):
+        m = I.sensing_metrics(snr, p)
+        # scaling the reference dwell up to dwell_req must land exactly on the QoS
+        snr_at_req = snr + 10 * np.log10(m["dwell_req_s"] / (p["N_p"] * p["T_p_s"]))
+        assert I.pd_swerling1(snr_at_req) >= q["pd_min"] - 1e-9
+        assert I.range_crlb_m(snr_at_req, p["B_hz"]) <= q["range_err_max_m"] + 1e-9
+        assert np.isclose(m["duty"], m["dwell_req_s"] / q["revisit_s"])
+    assert I.sensing_metrics(I.snr_monostatic_db(21e3), I.HAPS_MONO)["sensing_feasible"]
+    assert not I.sensing_metrics(I.snr_bistatic_db(600e3, 21e3), I.SAT_HAPS_BI)["sensing_feasible"]

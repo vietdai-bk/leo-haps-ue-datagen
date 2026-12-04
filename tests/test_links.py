@@ -35,7 +35,9 @@ def test_noise_and_budget_by_hand():
 
 
 def test_haps_noise_matches_report():
-    assert np.isclose(R.noise_dbm(R.HAPS_UE["B_hz"], R.HAPS_UE["NF_dB"]), -80.4)
+    # report: N = -80.4 dBm at 600 MHz -> NF = 5.82 dB; same receiver at 20 MHz -> -95.17 dBm
+    assert np.isclose(R.noise_dbm(600e6, R.HAPS_UE["NF_dB"]), -80.4)
+    assert R.HAPS_UE["B_hz"] == 20e6 and np.isclose(R.noise_dbm(20e6, R.HAPS_UE["NF_dB"]), -95.17, atol=0.01)
 
 
 def test_atm_cosecant():
@@ -54,13 +56,14 @@ def test_p_los_limits():
 
 
 def test_haps_ue_matches_legacy_formula():
-    # legacy SAGIN HAPS formula (40 dBm, N = -80.4 dBm) plus the 30 dBi HAPS array; c = 3e8 there -> <0.01 dB
+    # legacy SAGIN HAPS formula (40 dBm, N = -80.4 dBm at 600 MHz) plus the 30 dBi HAPS array, rescaled to the
+    # 20 MHz band (noise -10log10(30) dB); c = 3e8 there -> <0.01 dB
     d, z = 25e3, 20e3
     el = np.degrees(np.arcsin(z / d))
     lb = R.haps_ue_link(d, el)
     pl = 1 / (1 + 9.61 * np.exp(-0.16 * (el - 9.61)))
     eta = 20 * np.log10(4 * np.pi * 2e9 * d / 3e8) + pl * 1 + (1 - pl) * 20
-    assert np.isclose(lb["snr_dB"], 40 + 30 - eta + 80.4, atol=0.01)
+    assert np.isclose(lb["snr_dB"], 40 + 30 - eta + 80.4 + 10 * np.log10(30), atol=0.01)
 
 
 def test_fading_and_shadowing_statistics():
@@ -131,3 +134,13 @@ def test_no_link_below_horizon():
     assert np.isnan(R.atm_loss_db(-0.001, 0.1)) and np.isnan(R.atm_loss_db(0.0, 0.1))
     lb = R.sat_ue_link(np.array([1e6, 1e6]), np.array([-1e-5, 45.0]))
     assert np.isnan(lb["snr_dB"][0]) and np.isfinite(lb["snr_dB"][1])
+
+
+def test_bessel_pattern():
+    g = R.bessel_pattern_gain(np.array([0.0, 1.0, 3.2, 90.0]), 30.0)
+    assert np.isclose(g[0], 1e3)                                      # boresight = G_max
+    assert np.all(np.diff(g[:3]) < 0)                                 # main lobe falls off
+    # half-power beamwidth of a uniform aperture: u = ka sin(theta) = 1.616 at -3 dB
+    th3 = np.degrees(np.arcsin(1.616 / np.sqrt(1e3)))
+    assert np.isclose(10 * np.log10(R.bessel_pattern_gain(th3, 30.0) / 1e3), -3.0, atol=0.05)
+    assert np.isclose(g[3], 1e3 * 10 ** (-3.0))                       # far off-axis: sidelobe floor

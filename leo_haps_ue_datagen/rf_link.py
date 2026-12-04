@@ -13,10 +13,11 @@ import numpy as np
 
 C_LIGHT = 299_792_458.0
 
-# HAPS-UE: group report Table II (Ptx 40 dBm, 2 GHz, 600 MHz, N = -80.4 dBm, a,b = 9.61,0.16,
-#          xi = 1/20 dB). NF chosen so that -174+10log10(600e6)+NF = -80.4 dBm.
-#          HAPS array gain 30 dBi (~256-element array; the report used 0 dBi), UE 0 dBi.
-HAPS_UE = dict(f_hz=2e9, B_hz=600e6, P_tx_dBm=40.0, G_tx_dBi=30.0, G_rx_dBi=0.0,
+# HAPS-UE: group report Table II (Ptx 40 dBm, 2 GHz, a,b = 9.61,0.16, xi = 1/20 dB). The report's 600 MHz is
+#          unrealistic at 2 GHz: HAPS as IMT base station (HIBS, WRC-23) uses LTE/NR channels of ~10-20 MHz in the
+#          sub-2.7 GHz IMT bands -> B = 20 MHz. NF = 5.82 dB is kept from the report (-174+10log10(600e6)+NF =
+#          -80.4 dBm), so N = -95.2 dBm at 20 MHz. HAPS array gain 30 dBi (~256-element array), UE 0 dBi.
+HAPS_UE = dict(f_hz=2e9, B_hz=20e6, P_tx_dBm=40.0, G_tx_dBi=30.0, G_rx_dBi=0.0,
                NF_dB=-80.4 - (-174 + 10 * np.log10(600e6)), A_zenith_dB=0.0,
                a=9.61, b=0.16, xi_los_dB=1.0, xi_nlos_dB=20.0)
 # Satellite-UE: 3GPP TR 38.821 Table 6.1.1.1-1, LEO-600 S-band set-1 (EIRP density 34 dBW/MHz,
@@ -25,10 +26,12 @@ HAPS_UE = dict(f_hz=2e9, B_hz=600e6, P_tx_dBm=40.0, G_tx_dBi=30.0, G_rx_dBi=0.0,
 SAT_UE = dict(f_hz=2e9, B_hz=30e6, G_tx_dBi=30.0, G_rx_dBi=0.0, NF_dB=7.0,
               # P_tx = EIRP - G_tx, EIRP = 34 dBW/MHz over 30 MHz = 78.77 dBm
               P_tx_dBm=(34 + 10 * np.log10(30) + 30) - 30.0, A_zenith_dB=0.1)
-# Satellite-HAPS RF alternative to FSO: Ka-band, all values ASSUMED (HAPS above ~99% of the
-# troposphere's water vapour -> A_zenith ~ 0).
-SAT_HAPS_RF = dict(f_hz=20e9, B_hz=400e6, P_tx_dBm=40.0, G_tx_dBi=38.5, G_rx_dBi=40.0,
-                   NF_dB=2.0, A_zenith_dB=0.0)
+# Satellite-HAPS RF alternative to FSO: Ka-band satellite side from 3GPP TR 38.821 Table 6.1.1.1-1, LEO-600 Ka
+#   (DL 20 GHz, BW 400 MHz, Tx gain 38.5 dBi, EIRP density 4 dBW/MHz -> EIRP 60 dBm, P_tx 21.5 dBm). TO VERIFY
+#   against the TR. HAPS receiver (40 dBi, NF 2 dB) ASSUMED; HAPS is above ~99% of the water vapour -> A_zenith ~ 0.
+SAT_HAPS_RF = dict(f_hz=20e9, B_hz=400e6, G_tx_dBi=38.5, G_rx_dBi=40.0, NF_dB=2.0, A_zenith_dB=0.0,
+                   # P_tx = EIRP - G_tx, EIRP = 4 dBW/MHz over 400 MHz = 60.0 dBm
+                   P_tx_dBm=(4 + 10 * np.log10(400) + 30) - 38.5)
 
 
 def fspl_db(d_m, f_hz):
@@ -82,6 +85,18 @@ def link_budget(d_m, elev_deg, p, extra_loss_dB=0.0):
     gain_db = p["G_tx_dBi"] + p["G_rx_dBi"] - L_tot
     return dict(fspl_dB=L_fspl, atm_dB=L_atm, path_loss_dB=L_tot, noise_dBm=N,
                 channel_gain=10 ** (gain_db / 10), rx_power_dBm=p["P_tx_dBm"] + gain_db, snr_dB=snr)
+
+
+def bessel_pattern_gain(theta_deg, G_max_dBi, floor_dB=30.0):
+    """Off-axis gain (linear) of a uniform circular aperture, 3GPP TR 38.811 sec. 6.4.1:
+    G(theta) = G_max * 4 |J1(ka sin theta) / (ka sin theta)|^2, with ka = sqrt(G_max) (uniform aperture,
+    G_max = (pi D / lambda)^2). Clipped at G_max - floor_dB (sidelobe floor, an assumption)."""
+    from scipy.special import j1
+    g_max = 10 ** (G_max_dBi / 10)
+    u = np.sqrt(g_max) * np.sin(np.radians(np.asarray(theta_deg, float)))
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rel = np.where(np.abs(u) < 1e-9, 1.0, 4 * (j1(u) / u) ** 2)
+    return g_max * np.maximum(rel, 10 ** (-floor_dB / 10))
 
 
 def sinr_db(rx_power_dBm, noise_dBm, interference_dBm=()):

@@ -16,17 +16,18 @@
 | Giá trị thiếu | **NaN**, không bao giờ dùng 0 |
 | `sat_id` | số hiệu NORAD của vệ tinh |
 | `ue_id` | $0,\ldots,N_{UE}-1$ |
-| Khóa nối bảng | `t_idx` (hoặc `timestamp`) + `sat_id` và/hoặc `ue_id` |
+| `target_id` | $0,\ldots,N_{target}-1$ (sensing target, tách biệt với `ue_id`) |
+| Khóa nối bảng | `t_idx` (hoặc `timestamp`) + `sat_id` và/hoặc `ue_id` / `target_id` |
 
 ### Hằng số và preset dùng trong các công thức
 
 | Ký hiệu | HAPS→UE (`HAPS_UE`) | Sat→UE (`SAT_UE`) | Sat→HAPS RF (`SAT_HAPS_RF`) |
 |---|---|---|---|
 | $f$ | 2 GHz | 2 GHz | 20 GHz |
-| $B$ | 600 MHz | 30 MHz | 400 MHz |
-| $P_{tx}$ (= `p_max_dBm`) | 40 dBm | 48.77 dBm (EIRP 78.77 dBm − 30 dBi) | 40 dBm |
+| $B$ | 20 MHz | 30 MHz | 400 MHz |
+| $P_{tx}$ (= `p_max_dBm`) | 40 dBm | 48.77 dBm (EIRP 78.77 dBm − 30 dBi) | 21.52 dBm (EIRP 60 dBm − 38.5 dBi; TR 38.821 LEO-600 Ka, 4 dBW/MHz) |
 | $G_{tx}$ / $G_{rx}$ | 30 / 0 dBi | 30 / 0 dBi | 38.5 / 40 dBi |
-| $NF$ | 5.82 dB (để $N = -80.4$ dBm) | 7 dB | 2 dB |
+| $NF$ | 5.82 dB (lấy từ báo cáo gốc: $N = -80.4$ dBm ở 600 MHz) | 7 dB | 2 dB |
 | $A_{zen}$ (suy hao khí quyển ở thiên đỉnh) | 0 dB | 0.1 dB | 0 dB |
 | Tham số LoS $(a, b, \xi_{LoS}, \xi_{NLoS})$ | 9.61, 0.16, 1 dB, 20 dB | – | – |
 
@@ -64,7 +65,7 @@ và không phụ thuộc cách chia khối thời gian.
 | `rf_channel_gain` | float | tuyến tính | $g = G_{tx}G_{rx}/L_{total}$ (mục 5.1) |
 | `rf_noise_power_dBm` | float | dBm | $-174 + 10\log_{10}B + NF = -85.98$ dBm |
 | `rf_bandwidth_hz` | float | Hz | $4\times10^{8}$ |
-| `rf_p_max_dBm` | float | dBm | 40 |
+| `rf_p_max_dBm` | float | dBm | 21.52 |
 
 Các cột `rf_*` có cho **mọi dòng**, kể cả khi `available` = False, để người dùng tự chọn ngưỡng.
 
@@ -90,10 +91,6 @@ Các cột `rf_*` có cho **mọi dòng**, kể cả khi `available` = False, đ
 | `geometric_visible` | bool | – | $\varepsilon \ge 0^\circ$. Trong bảng này luôn là True |
 | `available` | bool | – | $\varepsilon \ge 30^\circ$ **và** $\mathrm{SNR} \ge 0$ dB (`snr_min_comm_dB`) |
 | `rst_sat_ue_s`, `rst_status`, `rst_lb_s` | | s | RST của liên kết vệ tinh → **UE cụ thể này**, tính theo điều kiện `available` ở trên, có tính chuyển động của UE (mục 5.6) |
-| `isac_snr_dB` | float | dB | SNR sensing **bistatic**: vệ tinh phát, tín hiệu phản xạ từ UE, HAPS thu (mục 5.4). $R_t$ = `sat_ue_distance_m`, $R_r$ = khoảng cách HAPS–UE ở cùng $t$ |
-| `isac_pd` | float | 0–1 | xác suất phát hiện $P_d$, mô hình Swerling 1, $P_{fa} = 10^{-6}$ |
-| `isac_range_crlb_m` | float | m | cận dưới Cramér–Rao $\sigma_R$ của sai số đo khoảng cách, $B = 30$ MHz |
-| `sensing_feasible` | bool | – | $\mathrm{SNR}_s \ge 13$ dB |
 
 ---
 
@@ -108,15 +105,44 @@ Các cột `rf_*` có cho **mọi dòng**, kể cả khi `available` = False, đ
 | `elev_deg` | float | độ | góc ngẩng $\theta$ của HAPS nhìn từ UE |
 | `snr_haps_ue_dB` | float | dB | link budget (mục 5.1), có thêm suy hao dư theo xác suất LoS (mục 5.2), preset `HAPS_UE`, ở công suất `p_max_dBm` |
 | `channel_gain` | float | tuyến tính | $g = G_{tx}G_{rx}/L_{total}$, với $L_{total} = L_{FSPL} + P_{LoS}\xi_{LoS} + (1-P_{LoS})\xi_{NLoS}$ (tính theo dB) |
-| `noise_power_dBm` | float | dBm | $-80.4$ dBm |
-| `bandwidth_hz` | float | Hz | $6\times10^{8}$ |
+| `noise_power_dBm` | float | dBm | $-174 + 10\log_{10}(2\times10^{7}) + 5.82 = -95.17$ dBm |
+| `bandwidth_hz` | float | Hz | $2\times10^{7}$ |
 | `p_max_dBm` | float | dBm | 40 |
 | `capacity_bps` | float | bit/s | $B\log_2(1+\mathrm{SNR})$ (dùng toàn bộ băng) |
 | `available` | bool | – | $\mathrm{SNR} \ge 0$ dB |
-| `isac_snr_dB` | float | dB | SNR sensing **monostatic**: HAPS phát và thu tiếng vọng từ UE (mục 5.4), $R$ = `haps_ue_distance_m` |
-| `isac_pd`, `isac_range_crlb_m`, `sensing_feasible` | | | như bảng `sat_ue`, nhưng $B = 600$ MHz |
 
 Bảng này **không có RST**: HAPS đứng yên và luôn phục vụ UE trong vùng, nên RST không có ý nghĩa.
+
+**Công suất và băng thông.** `p_max_dBm` là **tổng** công suất phát của nút phát (HAPS: cho mọi beam cộng lại;
+vệ tinh: cho một beam). `snr_*` và `capacity_bps` giả sử một UE dùng toàn bộ $P_{max}$ và toàn bộ băng thông,
+nên đó là **cận trên**. Khi chia cho nhiều UE thì dùng các công thức ở mục 6.
+
+### 3b. Bảng `haps_ue_xgain.parquet`: độ lợi nhiễu giữa các beam HAPS
+
+Giả định **kế hoạch tần số**: HAPS phát nhiều beam, mỗi UE được phục vụ có một beam, mọi beam dùng chung băng
+(tái sử dụng tần số toàn phần). Vệ tinh phục vụ UE trực tiếp cũng dùng chung kênh S-band đó (nhiễu chéo tầng).
+Backhaul (FSO / Ka) không gây nhiễu cho truy nhập. Có thể tắt bảng này bằng `--no-xgain`.
+
+**Một dòng** = (thời điểm, UE nhận $k$, beam nhắm vào UE $j$): $U^2$ dòng mỗi bước. Bảng không có cột `timestamp`
+(nối theo `t_idx`), để giữ kích thước nhỏ.
+
+| Cột | Kiểu | Đơn vị | Ý nghĩa |
+|---|---|---|---|
+| `t_idx` | int | – | bước thời gian |
+| `ue_id` | int | – | UE nhận $k$ |
+| `beam_ue_id` | int | – | UE $j$ mà beam đang nhắm tới |
+| `channel_gain` | float | tuyến tính | $g_{k\leftarrow j} = g_k\,G(\theta_{jk})/G_{max}$, trong đó $g_k$ = `haps_ue.channel_gain` của UE $k$ và $\theta_{jk}$ = góc tại HAPS giữa hướng tới UE $j$ và hướng tới UE $k$. Khi $j = k$, giá trị bằng đúng `haps_ue.channel_gain` (có kiểm tra validation) |
+
+Mẫu anten là khẩu độ tròn đều của 3GPP TR 38.811 §6.4.1:
+
+```math
+G(\theta) = G_{max}\,\max\!\Big(4\Big|\frac{J_1(ka\sin\theta)}{ka\sin\theta}\Big|^2,\;10^{-3}\Big),
+\qquad ka = \sqrt{G_{max}},\quad G_{max} = 30\text{ dBi}
+```
+
+Độ rộng búp 3 dB khoảng 5.9°. Sàn búp phụ −30 dB là giả định. Nhiễu từ **vệ tinh** tới UE $k$: dùng `sat_ue.channel_gain`
+của (vệ tinh, $k$). Cả vùng 10 km nằm trong búp chính của một beam vệ tinh (lệch ≤ ~2°, sai số ≤ ~1.5 dB).
+Không mô hình nhiễu từ các beam phục vụ người dùng ngoài vùng.
 
 ---
 
@@ -137,6 +163,44 @@ Bảng này **không có RST**: HAPS đứng yên và luôn phục vụ UE trong
 | `min_rate_bps` | float | bit/s | Critical $10^6$, Normal $5\times10^6$ |
 | `reliability` | float | – | Critical 0.99999, Normal 0.99 |
 | `priority` | int | – | Critical 1 (cao nhất), Normal 5 |
+
+---
+
+## 4b. Sensing target: `target`, `haps_target`, `sat_target`
+
+**Sensing target** là vật thể thụ động (xe, drone...), không có thiết bị vô tuyến, chỉ phản xạ sóng.
+Target tách biệt với UE và có `target_id` riêng. Target di chuyển cùng mô hình Markov với UE (mục 5.5),
+nhưng dùng một luồng ngẫu nhiên riêng. Mỗi target có QoS sensing; QoS này được đổi thành **nhu cầu thời gian chiếu sáng**
+(mục 5.4), để sensing cạnh tranh tài nguyên với truyền thông.
+
+**`target.parquet`**: một dòng là một cặp (target, thời điểm).
+
+| Cột | Kiểu | Đơn vị | Ý nghĩa |
+|---|---|---|---|
+| `target_id`, `t_idx`, `timestamp` | | | khóa |
+| `state`, `e`, `n`, `lat`, `lon`, `vx`, `vy`, `speed` | | | như bảng `ue` |
+| `rcs_m2` | float | m² | RCS $\sigma$ (mặc định 1 m²) |
+| `pd_min` | float | 0–1 | $P_d$ tối thiểu ở $P_{fa} = 10^{-6}$ (0.9) |
+| `range_err_max_m` | float | m | sai số khoảng cách tối đa, áp lên CRLB (1 m) |
+| `revisit_s` | float | s | chu kỳ cập nhật $T_{rev}$: cứ mỗi 0.1 s phải nhìn lại target một lần |
+| `priority` | int | – | 1, ngang UE critical |
+
+**`haps_target.parquet`** (monostatic: HAPS phát và thu, $R$ = `haps_target_distance_m`): một dòng là một cặp (target, thời điểm), gồm mọi target ở mọi bước.
+**`sat_target.parquet`** (bistatic: vệ tinh phát, HAPS thu, $R_t$ = `sat_target_distance_m`, $R_r$ = `haps_target_distance_m`): một dòng là một bộ (vệ tinh, target, thời điểm), chỉ lấy các dòng có góc ngẩng vệ tinh nhìn từ target ≥ 20°.
+
+| Cột | Kiểu | Đơn vị | Ý nghĩa và cách tính |
+|---|---|---|---|
+| `elev_deg` | float | độ | góc ngẩng của nguồn phát (HAPS hoặc vệ tinh) nhìn từ target |
+| `isac_snr_dB` | float | dB | $\mathrm{SNR}_s$ ở dwell tham chiếu $N_pT_p = 0.64$ ms (mục 5.4) |
+| `isac_pd` | float | 0–1 | $P_d$ Swerling 1 ở dwell tham chiếu |
+| `isac_range_crlb_m` | float | m | CRLB $\sigma_R$ ở dwell tham chiếu ($B$ = 20 MHz mono, 30 MHz bi) |
+| `dwell_req_s` | float | s | dwell tối thiểu để đạt **cả** $P_d \ge$ `pd_min` **và** $\sigma_R \le$ `range_err_max_m` |
+| `duty` | float | – | `dwell_req_s / revisit_s`: phần thời gian của nguồn phát bị target này chiếm |
+| `sensing_feasible` | bool | – | `duty` ≤ 1 |
+
+Với một nguồn phát, tổng `duty` của các target được phục vụ phải ≤ 1, và phần thời gian còn lại dành cho truyền thông.
+Với tham số mặc định: monostatic cần dwell khoảng 2.8–4.3 ms (duty 3–4 %). Bistatic cần 0.26–2.1 s (duty 2.6–21), nên **không khả thi**
+với RCS 1 m². Đây là kết quả vật lý chứ không phải lỗi: tiếng vọng từ vệ tinh ở cách 550–1000 km quá yếu.
 
 ---
 
@@ -295,7 +359,7 @@ tiếp theo dạng ban đầu: lệch tương đối $< 10^{-6}$.
 
 ### 5.4 ISAC (phương trình radar; Skolnik, Richards, Willis)
 
-Tham số: RCS $\sigma = 1$ m², $N_p = 64$ xung, $T_p = 10$ µs, $P_{fa} = 10^{-6}$, ngưỡng khả thi 13 dB,
+Tham số: RCS $\sigma = 1$ m², dwell tham chiếu $N_p = 64$ xung × $T_p = 10$ µs, $P_{fa} = 10^{-6}$,
 $F = 10^{NF/10}$.
 
 **Monostatic** (HAPS phát và thu, $G_t = G_r = 30$ dBi):
@@ -320,6 +384,22 @@ P_d = P_{fa}^{\,1/(1 + \mathrm{SNR}_s)},
 \sigma_R = \frac{c}{4\pi\,B_{rms}\sqrt{2\,\mathrm{SNR}_s}},
 \qquad
 B_{rms} = \frac{B}{\sqrt{12}}
+```
+
+**Từ QoS ra nhu cầu tài nguyên.** SNR yêu cầu là mức chặt hơn trong hai ràng buộc:
+
+```math
+\mathrm{SNR}_{req} = \max\!\left(\frac{\ln P_{fa}}{\ln P_{d,\min}} - 1,\;
+\frac{1}{2}\Big(\frac{c}{4\pi B_{rms}\,\sigma_{R,\max}}\Big)^2\right)
+```
+
+Với $P_{d,\min} = 0.9$, $P_{fa} = 10^{-6}$ thì ràng buộc $P_d$ chặt hơn: $\mathrm{SNR}_{req} = 21.14$ dB.
+$\mathrm{SNR}_s$ tỉ lệ thuận với thời gian tích lũy kết hợp $N_pT_p$, nên:
+
+```math
+T_{dwell} = N_pT_p\,\frac{\mathrm{SNR}_{req}}{\mathrm{SNR}_s},
+\qquad
+\text{duty} = \frac{T_{dwell}}{T_{rev}}
 ```
 
 Không tính clutter từ mặt đất, nên $\mathrm{SNR}_s$ thực tế sẽ thấp hơn.
@@ -380,7 +460,7 @@ $p$ là công suất phát (dBm khi viết $p_{\mathrm{dBm}}$, W khi tuyến tí
 |---|---|
 | **SNR ở công suất $p$ khác $P_{max}$** | $\mathrm{SNR_{dB}}(p) = p_{\mathrm{dBm}} + 10\log_{10} g - N$ (bảng `sat_haps` dùng các cột `rf_*` tương ứng) |
 | **Công suất nhận** | $P_{rx}\,[\mathrm{dBm}] = p_{\mathrm{dBm}} + 10\log_{10} g$ |
-| **SINR khi nhiều nút dùng chung băng** | UE $i$ được nút $s$ phục vụ: $\mathrm{SINR}_i = \dfrac{p_s\,g_{s,i}}{N + \sum_{j\neq s} p_j\,g_{j,i}}$ (mọi đại lượng tuyến tính). Gain chéo $g_{j,i}$ chính là `channel_gain` ở các dòng khác của cùng (`ue_id`, `t_idx`): các vệ tinh khác trong `sat_ue` và HAPS trong `haps_ue` |
+| **SINR khi nhiều nút dùng chung băng** | UE $k$ được HAPS phục vụ bằng beam $k$ với công suất $p_k$: $\mathrm{SINR}_k = \dfrac{p_k\,g_{k\leftarrow k}}{N + \sum_{j\neq k} p_j\,g_{k\leftarrow j} + \sum_{s} p_s\,g_{s,k}}$ (tuyến tính). $g_{k\leftarrow j}$ lấy từ `haps_ue_xgain`; $g_{s,k}$ là `sat_ue.channel_gain` của các vệ tinh $s$ đang phát cho UE khác trên cùng kênh. Với UE được vệ tinh phục vụ thì làm tương tự, đổi vai trò hai bên. Ràng buộc công suất HAPS: $\sum_k p_k \le P_{max}$ |
 | **Tốc độ khi chia băng** | $R_i = B_i\log_2\!\left(1 + \dfrac{p_i\,g_i}{N_0 B_i}\right)$, với $N_0\,[\mathrm{dBm/Hz}] = N - 10\log_{10}B$ |
 | **Công suất tối thiểu để đạt `min_rate_bps`** | $p_{i,min} = \left(2^{R_{min}/B_i} - 1\right)\dfrac{N_0 B_i}{g_i}$ |
 | **Dung lượng đầu-cuối qua HAPS** | $\min\!\big(C_{backhaul}(t),\ \sum_i R_i(t)\big)$, với $C_{backhaul}$ = `fso_capacity_bps` hoặc `rf_capacity_bps` của vệ tinh mà HAPS chọn tại $t$ |
@@ -407,6 +487,7 @@ $p$ là công suất phát (dBm khi viết $p_{\mathrm{dBm}}$, W khi tuyến tí
 | `orbit_snapshot` | đường dẫn và SHA-256 của file quỹ đạo, số vệ tinh nạp vào / giữ lại, `rejected` (ID: lý do bị loại) |
 | `ue_config` | tham số mobility (ma trận $P$, tốc độ, QoS) |
 | `presets` | tham số vô tuyến, FSO và ISAC đã dùng |
+| `radio_notes` | ý nghĩa của `p_max_dBm`, kế hoạch tần số, cách lấy độ lợi nhiễu |
 | `units`, `rst_status`, `assumptions` | quy ước |
 | `row_counts` | số dòng của từng bảng |
 | `validation` | kết quả kiểm tra tự động: NaN/Inf, tính liên tục quỹ đạo, SNR theo khoảng cách, RST, khả dụng ⊆ nhìn thấy, UE trong vùng |

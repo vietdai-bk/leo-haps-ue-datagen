@@ -76,6 +76,13 @@ def test_user_types_and_qos():
     crit = tab["user_type"] == "critical"
     assert np.all(tab["priority"][crit] == 1) and np.all(tab["max_latency_ms"][~crit] == 100.0)
     assert tab["ue_id"].size == 50 * sim["state"].shape[0]
+    assert np.all(tab["min_rate_bps"][~crit] == 5e6)
+    # "high" load preset changes only min_rate_bps; mobility and user types are identical
+    hi = H.simulate_ue(n_ue=50, p_critical=0.2, seed=0, qos=H.QOS_PRESETS["high"])
+    tab_hi = H.ue_table(hi, H.HAPS())
+    assert np.array_equal(hi["pos"], sim["pos"]) and np.array_equal(tab_hi["user_type"], tab["user_type"])
+    assert np.all(tab_hi["min_rate_bps"][~crit] == 25e6) and np.all(tab_hi["min_rate_bps"][crit] == 10e6)
+    assert np.array_equal(tab_hi["priority"], tab["priority"])
 
 
 def test_geodetic_conversion_round_trip():

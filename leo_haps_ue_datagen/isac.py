@@ -8,25 +8,29 @@ Bistatic (satellite transmits, HAPS receives the echo): R^4 -> Rt^2 Rr^2 (Willis
 Detection: Swerling 1, P_d = P_fa^(1/(1+SNR)) (Richards eq. 6.x);
            Swerling 0 via Albersheim's approximation (valid 1e-7<=Pfa<=1e-3, 0.1<=Pd<=0.9).
 Range accuracy (CRLB): sigma_R = c / (2 * 2pi * B_rms * sqrt(2 SNR)), B_rms = B/sqrt(12) for a flat spectrum.
+Sensing targets are passive objects (no radio). Each has a QoS (SENSING_QOS); since SNR grows linearly with
+the coherent dwell N_p*T_p, the QoS becomes a resource demand: dwell_req = N_p T_p * SNR_req / SNR and
+duty = dwell_req / revisit (share of the illuminator's time). Feasible iff duty <= 1.
 ALL default parameters are SIMULATION ASSUMPTIONS.
 """
 import numpy as np
 
-from leo_haps_ue_datagen.rf_link import SAT_UE
+from leo_haps_ue_datagen.rf_link import HAPS_UE, SAT_UE
 
 K_BOLTZ = 1.380649e-23
 T0 = 290.0
 C_LIGHT = 299_792_458.0
 
-# HAPS monostatic: same radio and array as rf_link.HAPS_UE
-HAPS_MONO = dict(f_hz=2e9, B_hz=600e6, P_tx_dBm=40.0, G_tx_dBi=30.0, G_rx_dBi=30.0,
-                 NF_dB=-80.4 - (-174 + 10 * np.log10(600e6)), L_s_dB=0.0, N_p=64, T_p_s=10e-6)
+# HAPS monostatic: same radio, band and array as rf_link.HAPS_UE (shared ISAC waveform)
+HAPS_MONO = dict(f_hz=HAPS_UE["f_hz"], B_hz=HAPS_UE["B_hz"], P_tx_dBm=HAPS_UE["P_tx_dBm"], G_tx_dBi=HAPS_UE["G_tx_dBi"],
+                 G_rx_dBi=HAPS_UE["G_tx_dBi"], NF_dB=HAPS_UE["NF_dB"], L_s_dB=0.0, N_p=64, T_p_s=10e-6)
 # Bistatic: satellite transmitter of rf_link.SAT_UE, HAPS array receiver
 SAT_HAPS_BI = dict(f_hz=2e9, B_hz=30e6, P_tx_dBm=SAT_UE["P_tx_dBm"], G_tx_dBi=SAT_UE["G_tx_dBi"], G_rx_dBi=30.0,
                    NF_dB=HAPS_MONO["NF_dB"], L_s_dB=0.0, N_p=64, T_p_s=10e-6)
 RCS_M2 = 1.0
 P_FA = 1e-6
-SNR_MIN_DB = 13.0
+# per-target sensing QoS (assumption): detect with Pd >= 0.9, range error <= 1 m, one look every 100 ms
+SENSING_QOS = dict(pd_min=0.9, range_err_max_m=1.0, revisit_s=0.1, priority=1)
 
 
 def _db(x):
@@ -67,6 +71,17 @@ def range_crlb_m(snr_db, B_hz):
     return C_LIGHT / (2 * 2 * np.pi * b_rms * np.sqrt(2 * 10 ** (np.asarray(snr_db) / 10)))
 
 
-def sensing_metrics(snr_db, B_hz, p_fa=P_FA, snr_min_db=SNR_MIN_DB):
-    return dict(isac_snr_dB=np.asarray(snr_db), pd_swerling1=pd_swerling1(snr_db, p_fa),
-                range_crlb_m=range_crlb_m(snr_db, B_hz), sensing_feasible=np.asarray(snr_db) >= snr_min_db)
+def snr_req_db(B_hz, qos=SENSING_QOS, p_fa=P_FA):
+    """Smallest SNR meeting both Pd >= pd_min (Swerling 1) and CRLB <= range_err_max_m."""
+    snr_pd = np.log(p_fa) / np.log(qos["pd_min"]) - 1
+    snr_range = (C_LIGHT / (4 * np.pi * B_hz / np.sqrt(12.0) * qos["range_err_max_m"])) ** 2 / 2
+    return _db(max(snr_pd, snr_range))
+
+
+def sensing_metrics(snr_db, p, qos=SENSING_QOS, p_fa=P_FA):
+    """Pd and CRLB at the preset's reference dwell, plus the dwell / duty the QoS needs."""
+    snr_db = np.asarray(snr_db, float)
+    dwell = p["N_p"] * p["T_p_s"] * 10 ** ((snr_req_db(p["B_hz"], qos, p_fa) - snr_db) / 10)
+    duty = dwell / qos["revisit_s"]
+    return dict(isac_snr_dB=snr_db, isac_pd=pd_swerling1(snr_db, p_fa), isac_range_crlb_m=range_crlb_m(snr_db, p["B_hz"]),
+                dwell_req_s=dwell, duty=duty, sensing_feasible=duty <= 1)

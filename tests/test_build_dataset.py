@@ -15,7 +15,7 @@ def test_end_to_end_small(tmp_path):
     cfg = dict(B.DEFAULTS, orbit=os.path.join(ROOT, "data", "STARLINK_20250810.txt"), duration_s=120, n_ue=5)
     tables, meta, _ = B.build(cfg, str(tmp_path))
     assert meta["validation"]["ok"], meta["validation"]
-    for name in ("sat_haps", "sat_ue", "haps_ue", "ue"):
+    for name in B.TABLES:
         t = pq.read_table(tmp_path / f"{name}.parquet")
         assert t.num_rows == meta["row_counts"][name] > 0
     md = json.loads((tmp_path / "metadata.json").read_text())
@@ -24,6 +24,8 @@ def test_end_to_end_small(tmp_path):
     # FSO only where available; never 0-filled
     assert np.all(np.isnan(sh["fso_capacity_bps"][~sh["available"]]))
     assert np.all(sh["fso_capacity_bps"][sh["available"]] > 0)
+    # az_deg is an angle, not the slant range (ecef2aer returns az, el, range)
+    assert np.all((sh["az_deg"] >= 0) & (sh["az_deg"] < 360))
     # required power-allocation inputs present
     for k in ("channel_gain", "noise_power_dBm", "bandwidth_hz", "p_max_dBm"):
         assert k in tables["sat_ue"] and k in tables["haps_ue"]
@@ -43,7 +45,7 @@ def test_reproducible(tmp_path):
 def test_csv_output_round_trip(tmp_path):
     cfg = dict(B.DEFAULTS, orbit=os.path.join(ROOT, "data", "STARLINK_20250810.txt"), duration_s=60, n_ue=3)
     tables, meta, _ = B.build(dict(cfg, fmt="csv"), str(tmp_path))
-    for name in ("sat_haps", "sat_ue", "haps_ue", "ue"):
+    for name in B.TABLES:
         assert (tmp_path / f"{name}.csv").exists() and not (tmp_path / f"{name}.parquet").exists()
         back = B.read_table(str(tmp_path), name).to_pydict()
         assert set(back) == set(tables[name])
@@ -75,7 +77,7 @@ def test_chunked_equals_single_run(tmp_path):
     assert m1["chunks"] == 1 and m2["chunks"] == 5
     assert m1["validation"]["ok"] and m2["validation"]["ok"]
     assert m1["row_counts"] == m2["row_counts"]
-    for name in ("sat_haps", "sat_ue", "haps_ue", "ue"):
+    for name in B.TABLES:
         a, b = _sorted(str(tmp_path / "one"), name), _sorted(str(tmp_path / "chunks"), name)
         for k in a:
             if a[k].dtype.kind == "f":
@@ -104,3 +106,13 @@ def test_read_table_t_max(tmp_path, fmt):
     part = B.read_table(str(tmp_path), "sat_ue", columns=["t_idx", "snr_sat_ue_dB"], t_max=60)
     t = np.asarray(full.column("t_idx"))
     assert part.num_rows == int((t < 60).sum()) > 0 and part.column_names == ["t_idx", "snr_sat_ue_dB"]
+
+
+def test_episodes_cli(tmp_path):
+    rc = B.main(["--orbit", os.path.join(ROOT, "data", "STARLINK_20250810.txt"), "--duration", "60", "--n-ue", "3",
+                 "--n-target", "1", "--episodes", "2", "--qos", "high", "--out", str(tmp_path)])
+    assert rc == 0
+    m0, m1 = (json.loads((tmp_path / f"ep_00{i}" / "metadata.json").read_text())["config"] for i in (0, 1))
+    assert (m0["seed"], m1["seed"]) == (0, 1) and m1["start"] == "2025-08-10T06:01:00"
+    ue = pq.read_table(tmp_path / "ep_000" / "ue.parquet").to_pandas()
+    assert set(ue.min_rate_bps) == {10e6, 25e6}  # 3 UE x 20 % -> 1 critical
