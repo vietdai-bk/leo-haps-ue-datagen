@@ -54,9 +54,10 @@ def run(tle, out='output', profile='datagen_sband', split='train=80,validation=1
         start = str(epoch - WINDOW + np.timedelta64(b * n * slots, 's'))
         seed = base_seed + b * n
         t0 = time.time()
+        log(f'batch {b:02d}: {n} episodes from {start}, seed {seed}')
         build(c, root / f'batch_{b:02d}', split, seed=seed, tle=str(tle), start=start, runtime=False,
-              overwrite=True, log=lambda *args: None)
-        log(f'batch {b:02d}: {n} episodes from {start}, seed {seed}, {time.time() - t0:.0f} s')
+              overwrite=True, log=lambda msg: log(f'  batch {b:02d} {msg} ({time.time() - t0:.0f} s)'))
+        log(f'batch {b:02d}: done in {time.time() - t0:.0f} s')
     return root, batches
 
 
