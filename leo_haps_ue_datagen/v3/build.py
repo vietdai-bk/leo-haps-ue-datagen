@@ -18,6 +18,9 @@ from leo_haps_ue_datagen.v3.context import REGISTRY, Context
 
 SCHEMA = 'fixed-haps-per-parameter-v3'
 SCENARIOS = ('clear', 'rain', 'storm')
+# Intermediates fully contained in haps_csi (= sqrt(beta)[sqrt(K/(K+1)) steering + scatter/sqrt(K+1)]);
+# still computed, just not written. Each is T*U*N_A complex64 (30 MB per 300-slot, 50-UE episode).
+NOT_SAVED = ('haps_scatter', 'haps_steering')
 SUBDIR = {'config': 'config_values/', 'data': '', 'runtime': 'runtime_demo/'}
 ASSUMPTIONS = [
     'Fixed passive HAPS sensing target; mandatory reservation; no LEO sensing.',
@@ -48,9 +51,10 @@ def write_episode(ep, c, seed, scenario, tle=None, start=None, runtime=True):
     meta = dict(seed=seed, scenario=scenario,
                 orbit_source=f'tle:{Path(tle).name}' if tle else 'synthetic_circular_earth_fixed',
                 start_utc=start, axes=dict(T=c.slots, S=c.satellites, U=c.ues, N_A=c.antennas),
-                files={}, config_values={}, runtime_demo={}, schema=SCHEMA, assumptions=ASSUMPTIONS)
+                files={}, config_values={}, runtime_demo={}, not_saved=list(NOT_SAVED), schema=SCHEMA,
+                assumptions=ASSUMPTIONS)
     for r in REGISTRY:
-        if r['kind'] == 'runtime' and not runtime:
+        if (r['kind'] == 'runtime' and not runtime) or r['name'] in NOT_SAVED:
             continue
         _save(ep, r['name'], r['kind'], ctx.get(r['name']), meta)
     (ep / 'config.json').write_text(json.dumps(c.to_json(), indent=2), encoding='utf-8')

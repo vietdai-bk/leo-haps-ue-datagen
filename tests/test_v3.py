@@ -86,6 +86,7 @@ def test_build_and_reload(tmp_path):
     assert np.array_equal(np.load(tmp_path / 'ds/train/episode_0001/runtime_demo/reward.npy'), ctx['reward'])
     meta = json.loads((tmp_path / 'ds/train/episode_0001/metadata.json').read_text())
     assert meta['axes'] == dict(T=20, S=4, U=12, N_A=16)
+    assert not (tmp_path / 'ds/train/episode_0001/haps_scatter.npy').exists() and 'haps_scatter' not in meta['files']
     with pytest.raises(FileExistsError):
         build(c, tmp_path / 'ds', parse_split('train=1'), log=lambda *_: None)
 
