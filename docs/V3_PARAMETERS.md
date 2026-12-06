@@ -86,7 +86,7 @@ Values are read from `leo_haps_ue_datagen/v3/config.py` (`PROFILES['datagen_sban
 | Targets `sensing_targets` (K) | 2 | the K fastest critical UEs of the episode (`sensing_target_ue`); the target moves with its UE | |
 | Sensing node | HAPS only (monostatic) | no LEO sensing | |
 | Sensing power | decision variable, cap `sensing_power_w` = 7 W in total (research_ku: 8 W) | data stores `sensing_snr_per_w` and `sensing_required_w` = Γ / γ̃; the demo gives each feasible target its minimum power, cheapest first | |
-| Required SNR `sensing_min_snr_db` | 13 dB | needs ≈ 2.0–2.6 W per target with 256 pulses inside the 10 km disc | **tables generator uses 21.14 dB** (P_d ≥ 0.9, P_fa = 10⁻⁶) |
+| Required SNR `sensing_min_snr_db` | 13 dB | needs ≈ 2.0–2.6 W per target with 256 pulses inside the 10 km disc | **the former tables generator used 21.14 dB** (P_d ≥ 0.9, P_fa = 10⁻⁶) |
 | RCS | 1 m² | | |
 | Pulses × pulse length | 256 × 10 µs = 2.56 ms dwell (was 64) | raised so that 2 targets fit in the 10 W HAPS budget | assumption |
 | Rx gain / NF / extra loss | 30 dBi / 5.82 dB / 0 dB | | |
@@ -132,7 +132,7 @@ One real datagen_sband episode (demo heuristic): reward 0.75–1.0 per slot; one
    The FSO LEO→HAPS path is above the weather (HAPS at 20 km).
 2. **FSO backhaul bandwidth is a share, not the terminal rate**: B_BH = 15 MHz is chosen so that the capacity
    (~70–125 Mbps) is comparable to the ~90 Mbps demand; a real optical terminal is Gbps-class.
-3. **Sensing threshold 13 dB** versus 21.14 dB for the sensing QoS of the tables generator.
+3. **Sensing threshold 13 dB** versus 21.14 dB for the sensing QoS of the former tables generator.
 4. LEO S-band and Ka-band link budgets follow 3GPP TR 38.821 and are still to be verified against the TR.
 5. FSO σ_Rd = 1 m and responsivity 0.9 A/W have no confirmed source.
 6. **Low load with 3GPP rates**: ~90 Mbps for 50 UEs, so the HAPS and the backhaul are rarely the bottleneck; raise

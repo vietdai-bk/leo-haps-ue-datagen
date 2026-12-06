@@ -160,7 +160,7 @@ PROFILES = {
     'repo_2ghz': Config(profile='repo_2ghz', leo_f_hz=2e9, ue_leo_rx_gain_db=0.0, gas_zenith_db=0.1,
                         cloud_coeff_db_m2_kg=0.0, rain_k=0.0, haps_bw_hz=600e6, haps_power_w=10.0, haps_nf_db=5.82),
 }
-# Radio and UE assumptions of the v2 tables (rf_link.HAPS_UE / SAT_UE, haps_ue defaults): HAPS 2 GHz, 20 MHz,
+# Radio and UE assumptions taken over from the former v2 tables generator (removed; see git history): HAPS 2 GHz, 20 MHz,
 # 40 dBm, NF 5.82 dB, one beam per served UE; S-band LEO direct link; 50 UEs, 20 % critical.
 # Sensing: K = 2 critical UEs tracked by the HAPS; each needs ~1.7-2.8 W for 13 dB with 256 pulses, the sensing
 # power is capped at 7 W in total. Demand per 3GPP-mapped class (see FIVEQI): critical 3 Mbps (5QI 67, MC video,

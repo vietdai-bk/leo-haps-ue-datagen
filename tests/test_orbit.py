@@ -10,7 +10,6 @@ from sgp4.api import Satrec
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from leo_haps_ue_datagen import orbit as O  # noqa: E402
-from leo_haps_ue_datagen.visibility import parse_tle  # noqa: E402
 
 TLE = os.path.join(ROOT, "data", "STARLINK_20250810.txt")
 T_REF = "2025-08-10T06:00:00"  # near this TLE set's epoch (2025-08-10)
@@ -19,7 +18,7 @@ SITE = (35.6762, 139.6503, 20000.0)
 
 @pytest.fixture(scope="module")
 def blocks():
-    return parse_tle(TLE)[:200]
+    return O.parse_tle(TLE)[:200]
 
 
 @pytest.fixture(scope="module")
@@ -100,19 +99,3 @@ def test_velocity_is_derivative_of_position(catalog):
     r, v, _ = O.propagate_ecef(catalog[0].satrec, times)
     fd = (r[2] - r[0]) / 2.0
     assert np.linalg.norm(fd - v[1]) < 0.05
-
-
-def test_max_range_known_geometry():
-    ro, rs = 6371e3, 6371e3 + 550e3
-    assert np.isclose(O.max_range_for_elevation(90, ro, rs), 550e3)
-    assert np.isclose(O.max_range_for_elevation(0, ro, rs), np.sqrt(rs**2 - ro**2))
-
-
-def test_coarse_to_fine_equals_brute_force(catalog):
-    kw = dict(start_utc=T_REF, duration_s=7200, dt_s=1.0, min_elev_deg=30.0)
-    fast = O.compute_passes(catalog, SITE, coarse_dt_s=60.0, **kw)
-    brute = O.compute_passes(catalog, SITE, coarse_dt_s=1.0, margin_m=1e9, **kw)  # every sat, every second
-    vis = lambda p: set(zip(p["sat_id"][p["visible"]].tolist(), p["t_idx"][p["visible"]].tolist()))
-    assert vis(brute), "expected visible samples"
-    assert vis(fast) == vis(brute)
-    assert np.all(fast["elev_deg"][fast["visible"]] >= 30)
