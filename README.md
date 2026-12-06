@@ -33,6 +33,11 @@ This writes exactly 3 batches × 96 episodes (288 × 300 s, ~19 GB, ~30–45 min
 best day of the TLE file (the `--hours 24` run above), then checks that the 288 episodes cover the 24 h without gaps and
 contain no NaN/Inf. Settings are in the second cell (`TLE`, `SAVE_TO_DRIVE`, `DOWNLOAD_ZIP`). The day (~19 GB) does
 not fit in a free 15 GB Google Drive; after a disconnect, run the generation cell again to resume.
+Then, in the same session, [`notebooks/check_v3_data.ipynb`](notebooks/check_v3_data.ipynb) checks the dataset:
+structure, time coverage, NaN/Inf, the availability / capacity / RST formulas, physical ranges, per-split
+statistics with plots, a visual tour of one episode (UE map, sky plot of the satellites seen from the HAPS,
+backhaul capacity and remaining service time per satellite, per-UE links, weather, sensing power) and one slot through
+RZF + SCA; it ends with the list of failed checks.
 
 **Use the data:**
 
