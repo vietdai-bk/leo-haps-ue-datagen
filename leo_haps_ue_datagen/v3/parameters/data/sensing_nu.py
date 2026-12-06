@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return np.dot(g("sensing_xyz")-g("haps_xyz"),frame(c.lat_deg,c.lon_deg)[1])/g("sensing_distance_m")[0]
+    return np.sum((g("sensing_xyz")-g("haps_xyz"))*frame(c.lat_deg,c.lon_deg)[1],axis=-1)/g("sensing_distance_m")
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

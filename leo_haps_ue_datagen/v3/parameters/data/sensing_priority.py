@@ -1,6 +1,6 @@
 """sensing_priority | c_q,sen | category
-Critical class = 0
-Priority encoded as mandatory reservation; not communication reward.
+c_{u_q} (always 0 = critical)
+A sensing target is a critical UE: weight ω_C and Q_min,C in the QoE.
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return 0
+    return g("ue_class")[g("sensing_target_ue")]
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

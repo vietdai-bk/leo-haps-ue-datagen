@@ -1,5 +1,5 @@
 """sensing_elevation_deg | θ_q,H | deg
-Elevation at target
+Elevation of the HAPS at the target
 
 """
 if __name__ == "__main__" and not __package__:
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return np.full(c.slots,elevation(g("haps_xyz"),g("sensing_xyz"),g("sensing_distance_m")[0]))
+    return elevation(g("haps_xyz"),g("sensing_xyz"),g("sensing_distance_m"))
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

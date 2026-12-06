@@ -1,6 +1,6 @@
-"""sensing_required_w | P_sen,min | W
-P_sen Γ/γ_sen
-Required power under nominal model, not optimized power.
+"""sensing_required_w | P_q,sen,min | W
+Γ/γ̃_q
+Minimum sensing power for target q to reach Γ.
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return g("sensing_reserved_w")*g("sensing_min_snr")/g("sensing_snr")
+    return g("sensing_min_snr")[:,None]/g("sensing_snr_per_w")
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

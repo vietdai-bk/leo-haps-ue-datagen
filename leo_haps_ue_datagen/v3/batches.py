@@ -42,7 +42,8 @@ def run(tle, out='output', profile='datagen_sband', split='train=80,validation=1
     root.mkdir(parents=True, exist_ok=True)
     todo = [b for b in batches if not (root / f'batch_{b:02d}' / 'manifest.json').exists()]
 
-    need_gb = len(todo) * n * slots * c.ues * c.antennas * 8 * 1.5 / 1e9
+    # haps_csi (complex64) + ~6 saved LEO->UE [T,S,U] float64 arrays, + 20 % for the rest
+    need_gb = len(todo) * n * slots * c.ues * (c.antennas * 8 + c.satellites * 6 * 8) * 1.2 / 1e9
     free_gb = shutil.disk_usage(root).free / 1e9
     log(f'TLE:     {tle} ({len(catalog)} satellites, median epoch {epoch})')
     log(f'batches: {len(todo)} to run of {batches}, {n} episodes each')

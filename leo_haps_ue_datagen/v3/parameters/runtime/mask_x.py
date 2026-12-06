@@ -9,7 +9,7 @@ def compute(ctx):
     c=ctx.c
     out=np.empty((c.slots,c.ues,3),dtype=bool)
     for t in range(c.slots):
-        o=ctx._episode.slot(t); a,x,_=ctx.demo_action(t); prefix=[]
+        o=ctx._episode.slot(t); a,x,*_=ctx.demo_action(t); prefix=[]
         for u in ue_order(o):
             out[t,u]=mask_x(o,a,prefix,u); prefix.append(x[u])
     return out

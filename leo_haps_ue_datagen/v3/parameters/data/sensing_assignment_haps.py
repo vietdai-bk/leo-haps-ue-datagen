@@ -1,6 +1,6 @@
 """sensing_assignment_haps | x_q,H,sen | bool
 Fixed 1
-No LEO sensing assignment.
+Sensing is HAPS-only; no LEO sensing.
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return True
+    return np.ones(c.sensing_targets,dtype=bool)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

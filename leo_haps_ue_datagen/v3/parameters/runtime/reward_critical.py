@@ -1,6 +1,6 @@
-"""sensing_reserved_w | P_H,sen | W
-Fixed full-slot reservation
-Mandatory reservation even in sensing outage.
+"""reward_critical | D_C/(N_C+K) | 1
+D_C/(N_C+K)
+ Example values from the fixed demo heuristic. Mean critical shortfall (C1 and sensing), in [0, 1].
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return np.full(c.slots,c.sensing_power_w)
+    return g("critical_deficit")/(g("critical_ue").sum()+c.sensing_targets)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('data', 'sensing_reserved_w')
+    main('runtime', 'reward_critical')

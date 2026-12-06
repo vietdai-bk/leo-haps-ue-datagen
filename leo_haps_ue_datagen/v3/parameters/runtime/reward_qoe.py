@@ -1,6 +1,6 @@
-"""sensing_echo_w | P_echo | W
-P_sen G_tx G_rx λ_H² σ_RCS/[(4π)³d⁴ℒ]
-
+"""reward_qoe | Q_net/W | 1
+Q_net/(Σ_u ω_u + K ω_C)
+ Example values from the fixed demo heuristic. In [0, 1].
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return g("sensing_reserved_w")*g("sensing_tx_gain_linear")*g("sensing_rx_gain_linear")*g("haps_wavelength_m")**2*c.sensing_rcs_m2/((4*np.pi)**3*g("sensing_distance_m")**4*g("sensing_loss_factor"))
+    return g("network_qoe")/(g("priority_weight").sum()+c.sensing_targets*c.weight_c)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('data', 'sensing_echo_w')
+    main('runtime', 'reward_qoe')

@@ -1,6 +1,6 @@
-"""sensing_interference_w | I_u,H,sen | W
-|h_uᴴ w̄_sen|²
-Cochannel independent waveform, no cancellation.
+"""ue_per | PER_u | 1
+Packet error rate of 5QI_u
+Metadata from the 5QI table; packet errors are not simulated.
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return np.abs(g("haps_csi").conj()@g("sensing_beam"))**2
+    return np.array([FIVEQI[int(q)][3] for q in g("ue_5qi")],dtype=float)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('data', 'sensing_interference_w')
+    main('data', 'ue_per')

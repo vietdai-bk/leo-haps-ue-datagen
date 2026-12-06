@@ -20,12 +20,19 @@ SCHEMA = 'fixed-haps-per-parameter-v3'
 SCENARIOS = ('clear', 'rain', 'storm')
 # Intermediates fully contained in haps_csi (= sqrt(beta)[sqrt(K/(K+1)) steering + scatter/sqrt(K+1)]);
 # still computed, just not written. Each is T*U*N_A complex64 (30 MB per 300-slot, 50-UE episode).
-NOT_SAVED = ('haps_scatter', 'haps_steering')
+# LEO->UE intermediates [T,S,U] (0.12 MB per satellite each) are summarized by the saved leo_pathloss_db,
+# leo_snr and leo_full_rate_bps; Context(config, seed, scenario, tle, start) recomputes any of them exactly.
+NOT_SAVED = ('haps_scatter', 'haps_steering',
+             'leo_sin_elevation', 'leo_fspl_db', 'leo_clutter_db', 'leo_gas_db', 'leo_rain_path_km', 'leo_rain_db',
+             'leo_cloud_db', 'leo_gain', 'leo_amplitude_gain', 'leo_rx_power_w', 'leo_interference_w')
 SUBDIR = {'config': 'config_values/', 'data': '', 'runtime': 'runtime_demo/'}
 ASSUMPTIONS = [
-    'Fixed passive HAPS sensing target; mandatory reservation; no LEO sensing.',
-    'Sensing nominal SNR neglects clutter and self-interference. Critical sensing means mandatory reservation '
-    'and threshold, not communication QoE.',
+    'K sensing targets = K critical UEs (fastest critical UEs of the episode), tracked by the HAPS only; '
+    'no LEO sensing. Sensing power is a decision (data stores per-watt SNR and minimum power).',
+    'Sensing nominal SNR neglects clutter and self-interference. A sensing target counts as a critical user: '
+    'weight w_C and Q_min,C in network QoE/deficit, and its critical status needs both rate and sensing.',
+    'Sensing beams are co-channel radar waveforms; each target UE removes its own sensing sequence.',
+    'UE classes map to 3GPP 5QIs (TS 23.501 Table 5.7.4-1); only the rate is simulated, PDB/PER are metadata.',
     'LEO TDMA noise-limited, HAPS MU-MIMO, independent FSO backhaul, cross-tier isolation.',
     'Synthetic orbit ignores Earth rotation; TLE optional. Approximate weather and LOS model; '
     'no measured Starlink link budget.',
@@ -50,7 +57,7 @@ def write_episode(ep, c, seed, scenario, tle=None, start=None, runtime=True):
     ctx = Context(c, seed, scenario, tle, start)
     meta = dict(seed=seed, scenario=scenario,
                 orbit_source=f'tle:{Path(tle).name}' if tle else 'synthetic_circular_earth_fixed',
-                start_utc=start, axes=dict(T=c.slots, S=c.satellites, U=c.ues, N_A=c.antennas),
+                start_utc=start, axes=dict(T=c.slots, S=c.satellites, U=c.ues, N_A=c.antennas, K=c.sensing_targets),
                 files={}, config_values={}, runtime_demo={}, not_saved=list(NOT_SAVED), schema=SCHEMA,
                 assumptions=ASSUMPTIONS)
     for r in REGISTRY:
@@ -59,13 +66,18 @@ def write_episode(ep, c, seed, scenario, tle=None, start=None, runtime=True):
         _save(ep, r['name'], r['kind'], ctx.get(r['name']), meta)
     (ep / 'config.json').write_text(json.dumps(c.to_json(), indent=2), encoding='utf-8')
     (ep / 'metadata.json').write_text(json.dumps(meta, indent=2), encoding='utf-8')
+    req = ctx['sensing_required_w']
     rep = dict(structural_checks='PASS', slots_checked=c.slots,
+               sensing_target_ue=ctx['sensing_target_ue'].tolist(),
                nominal_sensing_feasible_fraction=float(ctx['sensing_feasible'].mean()),
-               nominal_sensing_snr_db=float(10 * np.log10(ctx['sensing_snr'].mean())),
+               all_sensing_targets_within_cap_fraction=float(
+                   (ctx['sensing_feasible'].all(axis=1) & (req.sum(axis=1) <= c.sensing_power_w)).mean()),
+               sensing_required_w_mean=float(req.mean()), sensing_required_w_max=float(req.max()),
                no_available_backhaul_fraction=float((~ctx['bh_available'].any(axis=1)).mean()))
     if runtime:
         rep.update(mean_reward_MRT_smoke_only=float(ctx['reward'].mean()),
-                   mean_critical_deficit_MRT_smoke_only=float(ctx['critical_deficit'].mean()))
+                   mean_critical_deficit_MRT_smoke_only=float(ctx['critical_deficit'].mean()),
+                   sensing_satisfied_fraction_MRT_smoke_only=float(ctx['sensing_satisfied'].mean()))
     rep['warning'] = ('Structural/heuristic checks only. Radar feasibility is nominal; '
                       'sensing outage is retained rather than hidden.')
     (ep / 'validation_report.json').write_text(json.dumps(rep, indent=2), encoding='utf-8')
