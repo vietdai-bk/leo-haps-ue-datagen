@@ -85,8 +85,8 @@ per-slot network state with full channel vectors.
 .venv/bin/python -m leo_haps_ue_datagen.v3.batches --help          # batch options
 ```
 
-**Orbit files.** `data/` holds two Starlink TLE catalogs from CelesTrak: `STARLINK_20250810.txt` (8,111 satellites)
-and `STARLINK_20261204.txt` (10,572 satellites). Satellites whose TLE epoch is more than 3 days from the start time
+**Orbit files.** `data/` holds three Starlink TLE catalogs from CelesTrak: `STARLINK_20250810.txt` (8,111 satellites),
+`STARLINK_20261204.txt` (10,572 satellites) and `STARLINK_20261206.txt` (10,569 satellites, median epoch 2026-12-05). Satellites whose TLE epoch is more than 3 days from the start time
 are rejected, so one file covers about ±2 days around its epoch. To use a newer catalog, download
 `https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle` (CelesTrak refuses repeated downloads within
 2 hours), save it as `data/STARLINK_<yyyymmdd>.txt` and pass it to `--tle` / set `TLE` in the notebook.
