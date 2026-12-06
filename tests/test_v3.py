@@ -218,5 +218,23 @@ def test_batches_cover_disjoint_windows_and_resume(tmp_path):
     msgs = []
     run(tle, tmp_path, split='train=1,test=1', slots=5, batches=[0, 1], log=msgs.append)
     assert not any(m.startswith('batch ') for m in msgs)
+    # the notebook passes BATCHES as text: same batches, already finished -> nothing to run
+    msgs = []
+    assert run(tle, tmp_path, split='train=1,test=1', slots=5, batches='0-1', log=msgs.append)[1] == [0, 1]
+    assert not any(m.startswith('batch ') for m in msgs)
     with pytest.raises(ValueError):
         run(tle, tmp_path, split='train=1,test=1', slots=5, batches=[10 ** 6], log=lambda *a: None)
+    # a window centred on the epoch (notebook: the best day) is exactly covered, in its own folder and seeds
+    hrs = 20 / 3600                                   # 20 s = 2 batches x 2 episodes x 5 s
+    root_h, done = run(tle, tmp_path, split='train=1,test=1', slots=5, hours=hrs, log=lambda *a: None)
+    assert done == [0, 1] and root_h != root and root_h.name.endswith('h')
+    eps_h = [e for b in (0, 1) for e in json.loads((root_h / f'batch_{b:02d}/manifest.json').read_text())['episodes']]
+    starts = sorted(np.datetime64(e['start_utc'], 's') for e in eps_h)
+    assert np.all(np.diff(starts) == np.timedelta64(5, 's'))               # consecutive, no gap or overlap
+    centre = starts[0] + np.timedelta64(10, 's')                           # window = [epoch - 10 s, epoch + 10 s)
+    assert not {e['seed'] for e in eps_h} & {e['seed'] for e in eps}
+    with pytest.raises(ValueError):
+        run(tle, tmp_path, split='train=1,test=1', slots=5, hours=1 / 3600, log=lambda *a: None)
+    from leo_haps_ue_datagen import orbit as O
+    cat = O.load_catalog(str(tle))
+    assert centre == np.sort([s.epoch for s in cat])[len(cat) // 2].astype('datetime64[s]')
