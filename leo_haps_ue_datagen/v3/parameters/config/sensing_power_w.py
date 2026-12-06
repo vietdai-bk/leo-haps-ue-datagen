@@ -1,6 +1,6 @@
-"""sensing_power_w | P_H,sen | W
+"""sensing_power_w | P_H,sen,max | W
 Value from selected shared config
-Ku: 8.0; 2 GHz: 8.0. Proposed configuration, edit config JSON; not independently random.
+Ku: 8.0; 2 GHz: 8.0. Proposed configuration, edit config JSON; not independently random. Cap on the total sensing power over the K targets (datagen_sband: 7.0).
 """
 if __name__ == "__main__" and not __package__:
     import sys

@@ -62,7 +62,7 @@
   "python_file": "parameters/config/satellites.py",
   "output": "config_values/satellites.npy",
   "dependencies": "config.satellites",
-  "notes": "Ku: 6; 2 GHz: 6. Proposed configuration, edit config JSON; not independently random."
+  "notes": "Ku: 6; 2 GHz: 6. Proposed configuration, edit config JSON; not independently random. datagen_sband: 40 candidate satellites."
  },
  {
   "kind": "config",
@@ -730,54 +730,54 @@
  {
   "kind": "config",
   "group": "Configuration",
-  "name": "lambda_switch",
-  "symbol": "λ_H",
+  "name": "lambda_critical",
+  "symbol": "λ_C",
   "unit": "1",
   "shape": "scalar",
   "formula": "Value from selected shared config",
-  "python_file": "parameters/config/lambda_switch.py",
-  "output": "config_values/lambda_switch.npy",
-  "dependencies": "config.lambda_switch",
-  "notes": "Ku: 0.05; 2 GHz: 0.05. Proposed configuration, edit config JSON; not independently random."
+  "python_file": "parameters/config/lambda_critical.py",
+  "output": "config_values/lambda_critical.npy",
+  "dependencies": "config.lambda_critical",
+  "notes": "Ku: 2.0; 2 GHz: 2.0. Proposed configuration, edit config JSON; not independently random. Reward weight of the critical shortfall D_C/(N_C+K)."
  },
  {
   "kind": "config",
   "group": "Configuration",
-  "name": "sensing_east_m",
-  "symbol": "sensing_east_m",
-  "unit": "m",
+  "name": "lambda_bh_ho",
+  "symbol": "λ_BH",
+  "unit": "1",
   "shape": "scalar",
   "formula": "Value from selected shared config",
-  "python_file": "parameters/config/sensing_east_m.py",
-  "output": "config_values/sensing_east_m.npy",
-  "dependencies": "config.sensing_east_m",
-  "notes": "Ku: 2000.0; 2 GHz: 2000.0. Proposed configuration, edit config JSON; not independently random."
+  "python_file": "parameters/config/lambda_bh_ho.py",
+  "output": "config_values/lambda_bh_ho.npy",
+  "dependencies": "config.lambda_bh_ho",
+  "notes": "Ku: 0.1; 2 GHz: 0.1. Proposed configuration, edit config JSON; not independently random. Reward cost of one backhaul handover."
  },
  {
   "kind": "config",
   "group": "Configuration",
-  "name": "sensing_north_m",
-  "symbol": "sensing_north_m",
-  "unit": "m",
+  "name": "lambda_ue_ho",
+  "symbol": "λ_UE",
+  "unit": "1",
   "shape": "scalar",
   "formula": "Value from selected shared config",
-  "python_file": "parameters/config/sensing_north_m.py",
-  "output": "config_values/sensing_north_m.npy",
-  "dependencies": "config.sensing_north_m",
-  "notes": "Ku: 0.0; 2 GHz: 0.0. Proposed configuration, edit config JSON; not independently random."
+  "python_file": "parameters/config/lambda_ue_ho.py",
+  "output": "config_values/lambda_ue_ho.npy",
+  "dependencies": "config.lambda_ue_ho",
+  "notes": "Ku: 0.1; 2 GHz: 0.1. Proposed configuration, edit config JSON; not independently random. Reward cost when every UE changes its serving node (per fraction of UEs)."
  },
  {
   "kind": "config",
   "group": "Configuration",
   "name": "sensing_power_w",
-  "symbol": "P_H,sen",
+  "symbol": "P_H,sen,max",
   "unit": "W",
   "shape": "scalar",
   "formula": "Value from selected shared config",
   "python_file": "parameters/config/sensing_power_w.py",
   "output": "config_values/sensing_power_w.npy",
   "dependencies": "config.sensing_power_w",
-  "notes": "Ku: 8.0; 2 GHz: 8.0. Proposed configuration, edit config JSON; not independently random."
+  "notes": "Ku: 8.0; 2 GHz: 8.0. Proposed configuration, edit config JSON; not independently random. Cap on the total sensing power over the K targets (datagen_sband: 7.0)."
  },
  {
   "kind": "config",
@@ -829,7 +829,7 @@
   "python_file": "parameters/config/sensing_pulses.py",
   "output": "config_values/sensing_pulses.npy",
   "dependencies": "config.sensing_pulses",
-  "notes": "Ku: 64; 2 GHz: 64. Proposed configuration, edit config JSON; not independently random."
+  "notes": "Ku: 256; 2 GHz: 256. Proposed configuration, edit config JSON; not independently random."
  },
  {
   "kind": "config",
@@ -1024,7 +1024,7 @@
   "python_file": "parameters/config/fso_bw_hz.py",
   "output": "config_values/fso_bw_hz.npy",
   "dependencies": "config.fso_bw_hz",
-  "notes": "Ku: 1550000000.0; 2 GHz: 1550000000.0. Proposed configuration, edit config JSON; not independently random."
+  "notes": "Ku: 1550000000.0; 2 GHz: 1550000000.0. Proposed configuration, edit config JSON; not independently random. datagen_sband: 15 MHz = B_s^BH, share of the LEO backhaul allocated to this HAPS."
  },
  {
   "kind": "config",
@@ -1038,6 +1038,58 @@
   "output": "config_values/fso_min_bps.npy",
   "dependencies": "config.fso_min_bps",
   "notes": "Ku: 1000000.0; 2 GHz: 1000000.0. Proposed configuration, edit config JSON; not independently random."
+ },
+ {
+  "kind": "config",
+  "group": "Configuration",
+  "name": "sensing_targets",
+  "symbol": "K",
+  "unit": "count",
+  "shape": "scalar",
+  "formula": "Value from selected shared config",
+  "python_file": "parameters/config/sensing_targets.py",
+  "output": "config_values/sensing_targets.npy",
+  "dependencies": "config.sensing_targets",
+  "notes": "Ku: 2; 2 GHz: 2. Proposed configuration, edit config JSON; not independently random. Number of critical UEs that the HAPS also tracks by radar (HAPS-only sensing)."
+ },
+ {
+  "kind": "config",
+  "group": "Configuration",
+  "name": "fiveqi_c",
+  "symbol": "5QI_C",
+  "unit": "category",
+  "shape": "scalar",
+  "formula": "Value from selected shared config",
+  "python_file": "parameters/config/fiveqi_c.py",
+  "output": "config_values/fiveqi_c.npy",
+  "dependencies": "config.fiveqi_c",
+  "notes": "Ku: 67; 2 GHz: 67. Proposed configuration, edit config JSON; not independently random. 3GPP TS 23.501 Table 5.7.4-1: mission critical video (GBR)."
+ },
+ {
+  "kind": "config",
+  "group": "Configuration",
+  "name": "fiveqi_i",
+  "symbol": "5QI_I",
+  "unit": "category",
+  "shape": "scalar",
+  "formula": "Value from selected shared config",
+  "python_file": "parameters/config/fiveqi_i.py",
+  "output": "config_values/fiveqi_i.npy",
+  "dependencies": "config.fiveqi_i",
+  "notes": "Ku: 70; 2 GHz: 70. Proposed configuration, edit config JSON; not independently random. 3GPP TS 23.501 Table 5.7.4-1: mission critical data."
+ },
+ {
+  "kind": "config",
+  "group": "Configuration",
+  "name": "fiveqi_n",
+  "symbol": "5QI_N",
+  "unit": "category",
+  "shape": "scalar",
+  "formula": "Value from selected shared config",
+  "python_file": "parameters/config/fiveqi_n.py",
+  "output": "config_values/fiveqi_n.npy",
+  "dependencies": "config.fiveqi_n",
+  "notes": "Ku: 9; 2 GHz: 9. Proposed configuration, edit config JSON; not independently random. 3GPP TS 23.501 Table 5.7.4-1: best effort (buffered video, www)."
  },
  {
   "kind": "config",
@@ -1105,6 +1157,19 @@
   "notes": "Shared constant defined in config.py."
  },
  {
+  "kind": "config",
+  "group": "Configuration",
+  "name": "rst_lookahead_s",
+  "symbol": "T_look",
+  "unit": "s",
+  "shape": "scalar",
+  "formula": "Value from selected shared config",
+  "python_file": "parameters/config/rst_lookahead_s.py",
+  "output": "config_values/rst_lookahead_s.npy",
+  "dependencies": "config.rst_lookahead_s",
+  "notes": "Ku: 240.0; 2 GHz: 240.0. Proposed configuration, edit config JSON; not independently random. ≥ longest pass above 30 deg (~215 s TLE, ~228 s synthetic)."
+ },
+ {
   "kind": "data",
   "group": "Geometry / traffic",
   "name": "time_s",
@@ -1140,7 +1205,7 @@
   "formula": "Catalog ID or synthetic local ID",
   "python_file": "parameters/data/sat_id.py",
   "output": "sat_id.npy",
-  "dependencies": "Shared orbit realization; config.lat_deg, config.lon_deg, config.leo_alt_m, config.slots, config.dt_s, config.satellites; TLE/start optional",
+  "dependencies": "Shared orbit realization; config.lat_deg, config.lon_deg, config.leo_alt_m, config.slots, config.dt_s, config.satellites, config.rst_lookahead_s; TLE/start optional",
   "notes": "Coupled with sat_xyz; same orbit realization."
  },
  {
@@ -1153,7 +1218,7 @@
   "formula": "Circular orbit or TLE/SGP4 ECEF",
   "python_file": "parameters/data/sat_xyz.py",
   "output": "sat_xyz.npy",
-  "dependencies": "Shared orbit realization; config.lat_deg, config.lon_deg, config.leo_alt_m, config.slots, config.dt_s, config.satellites; TLE/start optional",
+  "dependencies": "Shared orbit realization; config.lat_deg, config.lon_deg, config.leo_alt_m, config.slots, config.dt_s, config.satellites, config.rst_lookahead_s; TLE/start optional",
   "notes": "Synthetic ignores Earth rotation; TLE optional."
  },
  {
@@ -1179,7 +1244,7 @@
   "formula": "Bounded mobility process",
   "python_file": "parameters/data/ue_en.py",
   "output": "ue_en.npy",
-  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps",
+  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps, config.sensing_targets",
   "notes": "Coupled trajectory, class, demand use same seeded process."
  },
  {
@@ -1205,8 +1270,8 @@
   "formula": "Class 0 critical, 1 important, 2 normal",
   "python_file": "parameters/data/ue_class.py",
   "output": "ue_class.npy",
-  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps",
-  "notes": ""
+  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps, config.sensing_targets",
+  "notes": "First K UEs forced critical, UE K important, UE K+1 normal (every class present)."
  },
  {
   "kind": "data",
@@ -1218,7 +1283,7 @@
   "formula": "Class rate × episode factor U(0.8,1.2)",
   "python_file": "parameters/data/required_rate_bps.py",
   "output": "required_rate_bps.npy",
-  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps",
+  "dependencies": "Shared mobility/traffic realization (ue_mobility.generate); config.ues, config.slots, config.dt_s, config.ue_radius_m, config.critical_fraction, config.important_fraction, config.rate_c_bps, config.rate_i_bps, config.rate_n_bps, config.sensing_targets",
   "notes": ""
  },
  {
@@ -1272,6 +1337,58 @@
   "output": "leo_actual_altitude_m.npy",
   "dependencies": "sat_xyz",
   "notes": ""
+ },
+ {
+  "kind": "data",
+  "group": "Geometry / traffic",
+  "name": "ue_5qi",
+  "symbol": "5QI_u",
+  "unit": "category",
+  "shape": "U",
+  "formula": "Class lookup (critical, important, normal)",
+  "python_file": "parameters/data/ue_5qi.py",
+  "output": "ue_5qi.npy",
+  "dependencies": "ue_class, config.fiveqi_c, config.fiveqi_i, config.fiveqi_n",
+  "notes": "3GPP TS 23.501 Table 5.7.4-1."
+ },
+ {
+  "kind": "data",
+  "group": "Geometry / traffic",
+  "name": "ue_gbr",
+  "symbol": "1{GBR_u}",
+  "unit": "bool",
+  "shape": "U",
+  "formula": "Resource type of 5QI_u is GBR",
+  "python_file": "parameters/data/ue_gbr.py",
+  "output": "ue_gbr.npy",
+  "dependencies": "ue_5qi",
+  "notes": ""
+ },
+ {
+  "kind": "data",
+  "group": "Geometry / traffic",
+  "name": "ue_pdb_ms",
+  "symbol": "PDB_u",
+  "unit": "ms",
+  "shape": "U",
+  "formula": "Packet delay budget of 5QI_u",
+  "python_file": "parameters/data/ue_pdb_ms.py",
+  "output": "ue_pdb_ms.npy",
+  "dependencies": "ue_5qi",
+  "notes": "Metadata from the 5QI table; latency is not simulated."
+ },
+ {
+  "kind": "data",
+  "group": "Geometry / traffic",
+  "name": "ue_per",
+  "symbol": "PER_u",
+  "unit": "1",
+  "shape": "U",
+  "formula": "Packet error rate of 5QI_u",
+  "python_file": "parameters/data/ue_per.py",
+  "output": "ue_per.npy",
+  "dependencies": "ue_5qi",
+  "notes": "Metadata from the 5QI table; packet errors are not simulated."
  },
  {
   "kind": "data",
@@ -2177,11 +2294,11 @@
   "symbol": "T_rem",
   "unit": "s",
   "shape": "T,S",
-  "formula": "Backward contiguous available-run length × Δt",
+  "formula": "Contiguous available-run length from t × Δt, over episode + lookahead",
   "python_file": "parameters/data/bh_rst_oracle_s.py",
   "output": "bh_rst_oracle_s.npy",
-  "dependencies": "bh_available, config.dt_s",
-  "notes": "BH model forecast with known orbit; LEO-UE RST evaluation only (future fading)."
+  "dependencies": "bh_available, config.dt_s, config.rst_lookahead_s",
+  "notes": "BH model forecast with known orbit. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites)."
  },
  {
   "kind": "data",
@@ -2190,11 +2307,11 @@
   "symbol": "censored",
   "unit": "bool",
   "shape": "T,S",
-  "formula": "True if run extends to episode boundary",
+  "formula": "True if the run extends to the end of the lookahead",
   "python_file": "parameters/data/bh_rst_censored.py",
   "output": "bh_rst_censored.npy",
-  "dependencies": "bh_available, config.dt_s",
-  "notes": ""
+  "dependencies": "bh_available, config.dt_s, config.rst_lookahead_s",
+  "notes": "RST then only a lower bound. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites)."
  },
  {
   "kind": "data",
@@ -2203,11 +2320,11 @@
   "symbol": "T_rem",
   "unit": "s",
   "shape": "T,S,U",
-  "formula": "Backward contiguous available-run length × Δt",
+  "formula": "Contiguous available-run length from t × Δt, over episode + lookahead",
   "python_file": "parameters/data/leo_rst_oracle_s.py",
   "output": "leo_rst_oracle_s.npy",
-  "dependencies": "leo_available, config.dt_s",
-  "notes": "BH model forecast with known orbit; LEO-UE RST evaluation only (future fading)."
+  "dependencies": "leo_available, config.dt_s, config.rst_lookahead_s",
+  "notes": "LEO-UE RST includes future fading: evaluation only. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites)."
  },
  {
   "kind": "data",
@@ -2216,11 +2333,11 @@
   "symbol": "censored",
   "unit": "bool",
   "shape": "T,S,U",
-  "formula": "True if run extends to episode boundary",
+  "formula": "True if the run extends to the end of the lookahead",
   "python_file": "parameters/data/leo_rst_censored.py",
   "output": "leo_rst_censored.npy",
-  "dependencies": "leo_available, config.dt_s",
-  "notes": ""
+  "dependencies": "leo_available, config.dt_s, config.rst_lookahead_s",
+  "notes": "RST then only a lower bound. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites)."
  },
  {
   "kind": "data",
@@ -2228,12 +2345,12 @@
   "name": "sensing_id",
   "symbol": "q",
   "unit": "index",
-  "shape": "scalar",
-  "formula": "Single passive target, q=0",
+  "shape": "K",
+  "formula": "q = 0..K−1",
   "python_file": "parameters/data/sensing_id.py",
   "output": "sensing_id.npy",
-  "dependencies": "",
-  "notes": "Not a communication UE."
+  "dependencies": "config.sensing_targets",
+  "notes": "Sensing task index; task q tracks UE sensing_target_ue[q]."
  },
  {
   "kind": "data",
@@ -2241,12 +2358,12 @@
   "name": "sensing_priority",
   "symbol": "c_q,sen",
   "unit": "category",
-  "shape": "scalar",
-  "formula": "Critical class = 0",
+  "shape": "K",
+  "formula": "c_{u_q} (always 0 = critical)",
   "python_file": "parameters/data/sensing_priority.py",
   "output": "sensing_priority.npy",
-  "dependencies": "",
-  "notes": "Priority encoded as mandatory reservation; not communication reward."
+  "dependencies": "ue_class, sensing_target_ue",
+  "notes": "A sensing target is a critical UE: weight ω_C and Q_min,C in the QoE."
  },
  {
   "kind": "data",
@@ -2254,12 +2371,12 @@
   "name": "sensing_assignment_haps",
   "symbol": "x_q,H,sen",
   "unit": "bool",
-  "shape": "scalar",
+  "shape": "K",
   "formula": "Fixed 1",
   "python_file": "parameters/data/sensing_assignment_haps.py",
   "output": "sensing_assignment_haps.npy",
-  "dependencies": "",
-  "notes": "No LEO sensing assignment."
+  "dependencies": "config.sensing_targets",
+  "notes": "Sensing is HAPS-only; no LEO sensing."
  },
  {
   "kind": "data",
@@ -2267,12 +2384,12 @@
   "name": "sensing_xyz",
   "symbol": "p_q",
   "unit": "m",
-  "shape": "3",
-  "formula": "Fixed ground position from local EN",
+  "shape": "T,K,3",
+  "formula": "p_{u_q}(t)",
   "python_file": "parameters/data/sensing_xyz.py",
   "output": "sensing_xyz.npy",
-  "dependencies": "config.sensing_east_m, config.sensing_north_m, config.lat_deg, config.lon_deg",
-  "notes": ""
+  "dependencies": "ue_xyz, sensing_target_ue",
+  "notes": "Moves with the target UE."
  },
  {
   "kind": "data",
@@ -2280,11 +2397,11 @@
   "name": "sensing_distance_m",
   "symbol": "d_q,H",
   "unit": "m",
-  "shape": "T",
+  "shape": "T,K",
   "formula": "||p_H−p_q||",
   "python_file": "parameters/data/sensing_distance_m.py",
   "output": "sensing_distance_m.npy",
-  "dependencies": "haps_xyz, sensing_xyz, config.slots",
+  "dependencies": "haps_xyz, sensing_xyz",
   "notes": ""
  },
  {
@@ -2293,11 +2410,11 @@
   "name": "sensing_elevation_deg",
   "symbol": "θ_q,H",
   "unit": "deg",
-  "shape": "T",
-  "formula": "Elevation at target",
+  "shape": "T,K",
+  "formula": "Elevation of the HAPS at the target",
   "python_file": "parameters/data/sensing_elevation_deg.py",
   "output": "sensing_elevation_deg.npy",
-  "dependencies": "haps_xyz, sensing_xyz, sensing_distance_m, config.slots",
+  "dependencies": "haps_xyz, sensing_xyz, sensing_distance_m",
   "notes": ""
  },
  {
@@ -2306,7 +2423,7 @@
   "name": "sensing_mu",
   "symbol": "μ_q",
   "unit": "1",
-  "shape": "scalar",
+  "shape": "T,K",
   "formula": "(p_q−p_H)·e/d",
   "python_file": "parameters/data/sensing_mu.py",
   "output": "sensing_mu.npy",
@@ -2319,7 +2436,7 @@
   "name": "sensing_nu",
   "symbol": "ν_q",
   "unit": "1",
-  "shape": "scalar",
+  "shape": "T,K",
   "formula": "(p_q−p_H)·n/d",
   "python_file": "parameters/data/sensing_nu.py",
   "output": "sensing_nu.npy",
@@ -2332,37 +2449,11 @@
   "name": "sensing_steering",
   "symbol": "a_q,H",
   "unit": "1",
-  "shape": "N_A",
+  "shape": "T,K,N_A",
   "formula": "exp[−jπ(mμ_q+nν_q)]",
   "python_file": "parameters/data/sensing_steering.py",
   "output": "sensing_steering.npy",
   "dependencies": "sensing_mu, sensing_nu",
-  "notes": ""
- },
- {
-  "kind": "data",
-  "group": "HAPS sensing",
-  "name": "sensing_reserved_w",
-  "symbol": "P_H,sen",
-  "unit": "W",
-  "shape": "T",
-  "formula": "Fixed full-slot reservation",
-  "python_file": "parameters/data/sensing_reserved_w.py",
-  "output": "sensing_reserved_w.npy",
-  "dependencies": "config.slots, config.sensing_power_w",
-  "notes": "Mandatory reservation even in sensing outage."
- },
- {
-  "kind": "data",
-  "group": "HAPS sensing",
-  "name": "sensing_beam",
-  "symbol": "w̄_q,H,sen",
-  "unit": "sqrt(W)",
-  "shape": "N_A",
-  "formula": "sqrt(P_sen/N_A) a_q",
-  "python_file": "parameters/data/sensing_beam.py",
-  "output": "sensing_beam.npy",
-  "dependencies": "sensing_reserved_w, antenna_count, sensing_steering",
   "notes": ""
  },
  {
@@ -2407,19 +2498,6 @@
  {
   "kind": "data",
   "group": "HAPS sensing",
-  "name": "sensing_echo_w",
-  "symbol": "P_echo",
-  "unit": "W",
-  "shape": "T",
-  "formula": "P_sen G_tx G_rx λ_H² σ_RCS/[(4π)³d⁴ℒ]",
-  "python_file": "parameters/data/sensing_echo_w.py",
-  "output": "sensing_echo_w.npy",
-  "dependencies": "sensing_reserved_w, sensing_tx_gain_linear, sensing_rx_gain_linear, haps_wavelength_m, sensing_distance_m, sensing_loss_factor, config.sensing_rcs_m2",
-  "notes": ""
- },
- {
-  "kind": "data",
-  "group": "HAPS sensing",
   "name": "sensing_integration_s",
   "symbol": "N_p T_p",
   "unit": "s",
@@ -2459,19 +2537,6 @@
  {
   "kind": "data",
   "group": "HAPS sensing",
-  "name": "sensing_snr",
-  "symbol": "γ_sen",
-  "unit": "1",
-  "shape": "T",
-  "formula": "P_echo N_p T_p / N_0,sen",
-  "python_file": "parameters/data/sensing_snr.py",
-  "output": "sensing_snr.npy",
-  "dependencies": "sensing_echo_w, sensing_integration_s, sensing_noise_density",
-  "notes": "Nominal SNR, ignores clutter/self-interference."
- },
- {
-  "kind": "data",
-  "group": "HAPS sensing",
   "name": "sensing_min_snr",
   "symbol": "Γ_sen",
   "unit": "1",
@@ -2486,53 +2551,79 @@
   "kind": "data",
   "group": "HAPS sensing",
   "name": "sensing_feasible",
-  "symbol": "V_sen",
+  "symbol": "V_q,sen",
   "unit": "bool",
-  "shape": "T",
-  "formula": "γ_sen≥Γ and θ≥θ_min",
+  "shape": "T,K",
+  "formula": "P_q,sen,min ≤ P_H,sen,max and θ ≥ θ_min",
   "python_file": "parameters/data/sensing_feasible.py",
   "output": "sensing_feasible.npy",
-  "dependencies": "sensing_snr, sensing_min_snr, sensing_elevation_deg, config.min_haps_elev_deg",
-  "notes": "Outage retained."
+  "dependencies": "sensing_required_w, sensing_elevation_deg, config.sensing_power_w, config.min_haps_elev_deg",
+  "notes": "Per target alone; the K targets together may still exceed the cap. Outage retained."
  },
  {
   "kind": "data",
   "group": "HAPS sensing",
   "name": "sensing_required_w",
-  "symbol": "P_sen,min",
+  "symbol": "P_q,sen,min",
   "unit": "W",
-  "shape": "T",
-  "formula": "P_sen Γ/γ_sen",
+  "shape": "T,K",
+  "formula": "Γ/γ̃_q",
   "python_file": "parameters/data/sensing_required_w.py",
   "output": "sensing_required_w.npy",
-  "dependencies": "sensing_reserved_w, sensing_min_snr, sensing_snr",
-  "notes": "Required power under nominal model, not optimized power."
+  "dependencies": "sensing_min_snr, sensing_snr_per_w",
+  "notes": "Minimum sensing power for target q to reach Γ."
  },
  {
   "kind": "data",
   "group": "HAPS sensing",
-  "name": "sensing_interference_w",
-  "symbol": "I_u,H,sen",
-  "unit": "W",
-  "shape": "T,U",
-  "formula": "|h_uᴴ w̄_sen|²",
-  "python_file": "parameters/data/sensing_interference_w.py",
-  "output": "sensing_interference_w.npy",
-  "dependencies": "haps_csi, sensing_beam",
-  "notes": "Cochannel independent waveform, no cancellation."
+  "name": "sensing_target_ue",
+  "symbol": "u_q",
+  "unit": "index",
+  "shape": "K",
+  "formula": "K critical UEs with the highest mean speed in the episode",
+  "python_file": "parameters/data/sensing_target_ue.py",
+  "output": "sensing_target_ue.npy",
+  "dependencies": "ue_class, ue_en, config.sensing_targets",
+  "notes": "Sensing targets are critical UEs (e.g. rescue vehicles); fixed for the episode."
  },
  {
   "kind": "data",
   "group": "HAPS sensing",
-  "name": "haps_comm_power_w",
-  "symbol": "P_H,com,avail",
-  "unit": "W",
-  "shape": "T",
-  "formula": "P_H,max−P_H,sen",
-  "python_file": "parameters/data/haps_comm_power_w.py",
-  "output": "haps_comm_power_w.npy",
-  "dependencies": "sensing_reserved_w, config.haps_power_w",
-  "notes": ""
+  "name": "sensing_echo_gain",
+  "symbol": "G_echo,q",
+  "unit": "1",
+  "shape": "T,K",
+  "formula": "G_tx G_rx λ_H² σ_RCS/[(4π)³d⁴ℒ]",
+  "python_file": "parameters/data/sensing_echo_gain.py",
+  "output": "sensing_echo_gain.npy",
+  "dependencies": "sensing_tx_gain_linear, sensing_rx_gain_linear, haps_wavelength_m, sensing_distance_m, sensing_loss_factor, config.sensing_rcs_m2",
+  "notes": "Echo power per watt of sensing power (P_echo = P_sen G_echo)."
+ },
+ {
+  "kind": "data",
+  "group": "HAPS sensing",
+  "name": "sensing_snr_per_w",
+  "symbol": "γ̃_q",
+  "unit": "1/W",
+  "shape": "T,K",
+  "formula": "G_echo N_p T_p / N_0,sen",
+  "python_file": "parameters/data/sensing_snr_per_w.py",
+  "output": "sensing_snr_per_w.npy",
+  "dependencies": "sensing_echo_gain, sensing_integration_s, sensing_noise_density",
+  "notes": "Nominal radar SNR per watt (γ_q = P_q γ̃_q); ignores clutter/self-interference."
+ },
+ {
+  "kind": "data",
+  "group": "HAPS sensing",
+  "name": "sensing_coupling_gain",
+  "symbol": "|h_uᴴ a_q|²/N_A",
+  "unit": "1",
+  "shape": "T,U,K",
+  "formula": "|h_uᴴ a_q|²/N_A",
+  "python_file": "parameters/data/sensing_coupling_gain.py",
+  "output": "sensing_coupling_gain.npy",
+  "dependencies": "haps_csi, sensing_steering, antenna_count",
+  "notes": "Power received by UE u per watt of sensing beam q (I_u,sen = Σ_q P_q × this)."
  },
  {
   "kind": "runtime",
@@ -2775,10 +2866,10 @@
   "symbol": "D_C",
   "unit": "1",
   "shape": "T",
-  "formula": "Σ_{u∈U_C} δ_u",
+  "formula": "Σ_{u∈U_C} δ_u + Σ_q max(0,Q_min,C−Q_q,sen)",
   "python_file": "parameters/runtime/critical_deficit.py",
   "output": "runtime_demo/critical_deficit.npy",
-  "dependencies": "qoe_deficit, critical_ue",
+  "dependencies": "qoe_deficit, critical_ue, sensing_qoe, config.qmin_c",
   "notes": " Example values from the fixed demo heuristic."
  },
  {
@@ -2788,11 +2879,11 @@
   "symbol": "Q_net",
   "unit": "1",
   "shape": "T",
-  "formula": "Σ_u ω_u Q_u",
+  "formula": "Σ_u ω_u Q_u + ω_C Σ_q Q_q,sen",
   "python_file": "parameters/runtime/network_qoe.py",
   "output": "runtime_demo/network_qoe.npy",
-  "dependencies": "qoe, priority_weight",
-  "notes": " Example values from the fixed demo heuristic."
+  "dependencies": "qoe, priority_weight, sensing_qoe, config.weight_c",
+  "notes": " Example values from the fixed demo heuristic. Sensing targets count as critical users."
  },
  {
   "kind": "runtime",
@@ -2801,10 +2892,10 @@
   "symbol": "D_net",
   "unit": "1",
   "shape": "T",
-  "formula": "Σ_u ω_u δ_u",
+  "formula": "Σ_u ω_u δ_u + ω_C Σ_q max(0,Q_min,C−Q_q,sen)",
   "python_file": "parameters/runtime/network_deficit.py",
   "output": "runtime_demo/network_deficit.npy",
-  "dependencies": "qoe_deficit, priority_weight",
+  "dependencies": "qoe_deficit, priority_weight, sensing_qoe, config.weight_c, config.qmin_c",
   "notes": " Example values from the fixed demo heuristic."
  },
  {
@@ -2849,15 +2940,54 @@
  {
   "kind": "runtime",
   "group": "Runtime / MRT demo",
-  "name": "reward",
-  "symbol": "J_com",
+  "name": "reward_critical",
+  "symbol": "D_C/(N_C+K)",
   "unit": "1",
   "shape": "T",
-  "formula": "Q_net−λ_D D_net−λ_H H",
+  "formula": "D_C/(N_C+K)",
+  "python_file": "parameters/runtime/reward_critical.py",
+  "output": "runtime_demo/reward_critical.npy",
+  "dependencies": "critical_deficit, critical_ue, config.sensing_targets",
+  "notes": " Example values from the fixed demo heuristic. Mean critical shortfall (C1 and sensing), in [0, 1]."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "reward_deficit",
+  "symbol": "D_net/W",
+  "unit": "1",
+  "shape": "T",
+  "formula": "D_net/(Σ_u ω_u + K ω_C)",
+  "python_file": "parameters/runtime/reward_deficit.py",
+  "output": "runtime_demo/reward_deficit.npy",
+  "dependencies": "network_deficit, priority_weight, config.weight_c, config.sensing_targets",
+  "notes": " Example values from the fixed demo heuristic. In [0, 1]."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "reward_qoe",
+  "symbol": "Q_net/W",
+  "unit": "1",
+  "shape": "T",
+  "formula": "Q_net/(Σ_u ω_u + K ω_C)",
+  "python_file": "parameters/runtime/reward_qoe.py",
+  "output": "runtime_demo/reward_qoe.npy",
+  "dependencies": "network_qoe, priority_weight, config.weight_c, config.sensing_targets",
+  "notes": " Example values from the fixed demo heuristic. In [0, 1]."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "reward",
+  "symbol": "r_t",
+  "unit": "1",
+  "shape": "T",
+  "formula": "Q/W−λ_D D/W−λ_C D_C/(N_C+K)−λ_BH H_BH−λ_UE H_UE/U",
   "python_file": "parameters/runtime/reward.py",
   "output": "runtime_demo/reward.npy",
-  "dependencies": "network_qoe, network_deficit, handover_cost, config.lambda_deficit, config.lambda_switch",
-  "notes": " Example values from the fixed demo heuristic."
+  "dependencies": "reward_qoe, reward_deficit, reward_critical, handover_bh, handover_ue, config.lambda_deficit, config.lambda_critical, config.lambda_bh_ho, config.lambda_ue_ho",
+  "notes": " Example values from the fixed demo heuristic. Same formula as dataset_loader.slot_reward (DRL environment)."
  },
  {
   "kind": "runtime",
@@ -2866,10 +2996,10 @@
   "symbol": "1{Q≥Q_min}",
   "unit": "bool",
   "shape": "T,U",
-  "formula": "Critical UE and Q≥Q_min",
+  "formula": "Critical UE, Q≥Q_min and, for a sensing target, its sensing satisfied",
   "python_file": "parameters/runtime/critical_satisfied.py",
   "output": "runtime_demo/critical_satisfied.npy",
-  "dependencies": "critical_ue, qoe, qoe_min",
+  "dependencies": "critical_ue, qoe, qoe_min, sensing_target_ue, sensing_satisfied",
   "notes": " Example values from the fixed demo heuristic."
  },
  {
@@ -2879,10 +3009,10 @@
   "symbol": "P_H",
   "unit": "W",
   "shape": "T",
-  "formula": "Σ p_u+P_H,sen",
+  "formula": "Σ p_u+Σ_q P_q,sen",
   "python_file": "parameters/runtime/haps_total_power_w.py",
   "output": "runtime_demo/haps_total_power_w.npy",
-  "dependencies": "ue_power_w, sensing_reserved_w",
+  "dependencies": "ue_power_w, sensing_alloc_w",
   "notes": " Example values from the fixed demo heuristic."
  },
  {
@@ -2923,5 +3053,96 @@
   "output": "runtime_demo/mask_x.npy",
   "dependencies": "selected_leo, ue_association; per-slot physical state",
   "notes": "Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_alloc_w",
+  "symbol": "P_q,sen",
+  "unit": "W",
+  "shape": "T,K",
+  "formula": "Feasible targets at minimum power, within the cap",
+  "python_file": "parameters/runtime/sensing_alloc_w.py",
+  "output": "runtime_demo/sensing_alloc_w.npy",
+  "dependencies": "Shared demo action and allocator in dataset_loader.py; complete per-slot physical state",
+  "notes": " Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_beam",
+  "symbol": "w̄_q,H,sen",
+  "unit": "sqrt(W)",
+  "shape": "T,K,N_A",
+  "formula": "sqrt(P_q/N_A) a_q",
+  "python_file": "parameters/runtime/sensing_beam.py",
+  "output": "runtime_demo/sensing_beam.npy",
+  "dependencies": "sensing_alloc_w, antenna_count, sensing_steering",
+  "notes": " Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_interference_w",
+  "symbol": "I_u,H,sen",
+  "unit": "W",
+  "shape": "T,U",
+  "formula": "Σ_{q: u_q≠u} P_q |h_uᴴ a_q|²/N_A",
+  "python_file": "parameters/runtime/sensing_interference_w.py",
+  "output": "runtime_demo/sensing_interference_w.npy",
+  "dependencies": "sensing_coupling_gain, sensing_alloc_w, sensing_target_ue",
+  "notes": " Example values from the fixed demo heuristic. Co-channel radar waveform; target UE removes its own sensing sequence (assumption)."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "haps_comm_power_w",
+  "symbol": "P_H,com",
+  "unit": "W",
+  "shape": "T",
+  "formula": "P_H,max−Σ_q P_q,sen",
+  "python_file": "parameters/runtime/haps_comm_power_w.py",
+  "output": "runtime_demo/haps_comm_power_w.npy",
+  "dependencies": "sensing_alloc_w, config.haps_power_w",
+  "notes": " Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_snr",
+  "symbol": "γ_q,sen",
+  "unit": "1",
+  "shape": "T,K",
+  "formula": "P_q,sen γ̃_q",
+  "python_file": "parameters/runtime/sensing_snr.py",
+  "output": "runtime_demo/sensing_snr.npy",
+  "dependencies": "sensing_alloc_w, sensing_snr_per_w",
+  "notes": " Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_qoe",
+  "symbol": "Q_q,sen",
+  "unit": "1",
+  "shape": "T,K",
+  "formula": "min(1,γ_q,sen/Γ)",
+  "python_file": "parameters/runtime/sensing_qoe.py",
+  "output": "runtime_demo/sensing_qoe.npy",
+  "dependencies": "sensing_snr, sensing_min_snr",
+  "notes": " Example values from the fixed demo heuristic."
+ },
+ {
+  "kind": "runtime",
+  "group": "Runtime / MRT demo",
+  "name": "sensing_satisfied",
+  "symbol": "1{Q_q,sen≥Q_min,C}",
+  "unit": "bool",
+  "shape": "T,K",
+  "formula": "Q_q,sen ≥ Q_min,C",
+  "python_file": "parameters/runtime/sensing_satisfied.py",
+  "output": "runtime_demo/sensing_satisfied.npy",
+  "dependencies": "sensing_qoe, config.qmin_c",
+  "notes": " Example values from the fixed demo heuristic."
  }
 ]

@@ -6,10 +6,10 @@ Helpers that receive the whole Config only read the fields audit_parameters.HELP
 import numpy as np
 from scipy.special import erf
 
-from leo_haps_ue_datagen.v3.config import C, KB, MU, RE, T0
+from leo_haps_ue_datagen.v3.config import C, FIVEQI, KB, MU, RE, T0
 
-__all__ = ['C', 'KB', 'T0', 'RE', 'MU', 'LOS', 'erf', 'frame', 'haps', 'ground', 'elevation', 'upa', 'ar1',
-           'rst', 'fso_integral']
+__all__ = ['C', 'KB', 'T0', 'RE', 'MU', 'FIVEQI', 'LOS', 'erf', 'frame', 'haps', 'ground', 'elevation', 'upa',
+           'ar1', 'rst', 'fso_integral']
 
 # LOS probability [%] at elevation 10, 20, ..., 90 deg: 3GPP TR 38.811 Table 6.6.1-1.
 LOS = {

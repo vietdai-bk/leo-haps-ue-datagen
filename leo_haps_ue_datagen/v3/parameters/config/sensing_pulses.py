@@ -1,6 +1,6 @@
 """sensing_pulses | N_p | count
 Value from selected shared config
-Ku: 64; 2 GHz: 64. Proposed configuration, edit config JSON; not independently random.
+Ku: 256; 2 GHz: 256. Proposed configuration, edit config JSON; not independently random.
 """
 if __name__ == "__main__" and not __package__:
     import sys

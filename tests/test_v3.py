@@ -65,11 +65,111 @@ def test_heuristic_respects_constraints():
     assert np.all(ctx['mask_a'][np.arange(c.slots), sel])
     for t in range(c.slots):                          # every chosen association was allowed by the mask
         o = ctx._episode.slot(t)
-        a, x, _ = ctx.demo_action(t)
+        a, x, *_ = ctx.demo_action(t)
         prefix = []
         for u in ue_order(o):
             assert mask_x(o, a, prefix, u)[x[u]]
             prefix.append(x[u])
+
+
+def test_config_rejects_bad_5qi_and_too_few_ues():
+    with pytest.raises(ValueError):
+        small(fiveqi_c=68)                              # not a standardized 5QI in FIVEQI
+    with pytest.raises(ValueError):
+        small(ues=3, sensing_targets=2)                 # needs K critical + 1 important + 1 normal
+
+
+def test_datagen_sband_rates_and_5qi():
+    c = config.profile('datagen_sband', slots=5)
+    assert (c.rate_c_bps, c.rate_i_bps, c.rate_n_bps) == (3e6, 2e6, 1e6)
+    ctx = Context(c, 3, 'clear')
+    cls, q = ctx['ue_class'], ctx['ue_5qi']
+    assert np.array_equal(q, np.array([67, 70, 9])[cls])
+    assert np.array_equal(ctx['ue_gbr'], cls == 0)                    # only 5QI 67 is GBR
+    assert np.array_equal(ctx['ue_pdb_ms'], np.array([100.0, 200.0, 300.0])[cls])
+    ratio = ctx['required_rate_bps'][0] / np.array([3e6, 2e6, 1e6])[cls]
+    assert np.all((ratio >= 0.8) & (ratio <= 1.2))
+
+
+def test_sensing_targets_are_critical_ues():
+    for seed in range(5):
+        ctx = Context(small(), seed, 'clear')
+        k = ctx['sensing_target_ue']
+        assert k.shape == (2,) and len(set(k.tolist())) == 2
+        assert np.all(ctx['ue_class'][k] == 0) and np.all(ctx['sensing_priority'] == 0)
+        assert np.allclose(ctx['sensing_xyz'], ctx['ue_xyz'][:, k])     # the target moves with its UE
+        assert np.allclose(ctx['sensing_distance_m'], ctx['haps_distance_m'][:, k], rtol=1e-6)
+        snr = ctx['sensing_required_w'] * ctx['sensing_snr_per_w']      # minimum power reaches exactly Gamma
+        assert np.allclose(snr, 10 ** (ctx.c.sensing_min_snr_db / 10))
+
+
+def test_sensing_power_and_interference():
+    ctx = ctx_with_backhaul()
+    c, p = ctx.c, ctx['sensing_alloc_w']
+    assert np.all(p.sum(axis=1) <= c.sensing_power_w + 1e-9)
+    served = p > 0
+    assert np.all(ctx['sensing_satisfied'] == served) and np.all(ctx['sensing_feasible'][served])
+    assert np.allclose(ctx['haps_comm_power_w'] + p.sum(axis=1), c.haps_power_w)
+    # a target UE does not see its own sensing beam, other UEs see all of them
+    k, g = ctx['sensing_target_ue'], ctx['sensing_coupling_gain']
+    other = np.setdiff1d(np.arange(c.ues), k)
+    assert np.allclose(ctx['sensing_interference_w'][:, other], (g[:, other] * p[:, None, :]).sum(axis=2), rtol=1e-5)
+    own = (g[:, k, :] * p[:, None, :]).sum(axis=2) - g[:, k, np.arange(len(k))] * p
+    assert np.allclose(ctx['sensing_interference_w'][:, k], own, rtol=1e-5, atol=1e-30)
+    # sensing counts as critical QoE
+    assert np.allclose(ctx['network_qoe'], ctx['qoe'] @ ctx['priority_weight'] + c.weight_c * ctx['sensing_qoe'].sum(axis=1))
+
+
+def test_slot_reward_matches_runtime_reward():
+    from leo_haps_ue_datagen.v3.dataset_loader import slot_reward
+    ctx = ctx_with_backhaul()
+    prev = None
+    for t in range(ctx.c.slots):
+        o = ctx._episode.slot(t)
+        a, x, w, p_sen = ctx.demo_action(t)
+        r, terms = slot_reward(o, a, x, p_sen, ctx.demo_result(t)['rate_bps'], prev)
+        assert np.isclose(r, ctx['reward'][t], atol=1e-9), t
+        assert np.isclose(terms['qoe'], ctx['reward_qoe'][t]) and np.isclose(terms['critical'], ctx['reward_critical'][t])
+        assert all(0 <= v <= 1 for v in terms.values())
+        prev = (a, x)
+
+
+def test_slot_reward_prioritizes_critical_users():
+    from leo_haps_ue_datagen.v3.dataset_loader import slot_reward
+    ctx = ctx_with_backhaul()
+    o = ctx._episode.slot(0)
+    a, x, w, p_sen = ctx.demo_action(0)
+    full = o['required_rate_bps'].copy()
+    cls = o['ue_class']
+    r_full, _ = slot_reward(o, a, x, p_sen, full)
+    drop = lambda u: slot_reward(o, a, x, p_sen, np.where(np.arange(len(full)) == u, 0, full))[0]
+    loss_crit = r_full - drop(np.flatnonzero(cls == 0)[0])
+    loss_norm = r_full - drop(np.flatnonzero(cls == 2)[0])
+    assert loss_crit > 5 * loss_norm > 0                  # a critical outage costs far more than a normal one
+    r_nosense, _ = slot_reward(o, a, x, np.zeros_like(p_sen), full)
+    assert r_full - r_nosense > loss_norm                 # losing critical sensing is penalized like a critical user
+    assert a > 0
+    r_ho, t = slot_reward(o, a, x, p_sen, full, prev=(a % ctx.c.satellites + 1, x))   # came from another satellite
+    assert t['handover_bh'] == 1.0 and np.isclose(r_full - r_ho, ctx.c.lambda_bh_ho + ctx.c.lambda_ue_ho * t['handover_ue'])
+
+
+def test_rst_lookahead_matches_episode_and_removes_censoring():
+    ctx = Context(small(rst_lookahead_s=300.0), 4, 'rain')
+    ext = ctx.lookahead('bh_available')                   # builds the longer sibling context
+    assert ext.shape == (ctx.lookahead_slots, ctx.c.satellites)
+    for name in ('sat_xyz', 'bh_available', 'leo_available', 'leo_snr', 'ue_en'):
+        assert np.array_equal(ctx._ext[name][:ctx.c.slots], ctx[name]), name   # same first T slots
+    full = np.concatenate([ctx['bh_available'], ext])
+    assert np.array_equal(ctx['bh_rst_oracle_s'], rst(full, ctx.c.dt_s)[0][:ctx.c.slots])
+    assert not ctx['bh_rst_censored'].any() and not ctx['leo_rst_censored'].any()
+    short = Context(small(rst_lookahead_s=0.0), 4, 'rain')            # old behaviour: cut at the episode end
+    assert np.array_equal(short['bh_available'], ctx['bh_available'])
+    assert np.all(short['bh_rst_oracle_s'] <= ctx['bh_rst_oracle_s'])
+
+
+def test_datagen_sband_backhaul_settings():
+    c = config.profile('datagen_sband')
+    assert (c.satellites, c.fso_bw_hz, c.rst_lookahead_s) == (40, 15e6, 240.0)
 
 
 def test_build_and_reload(tmp_path):
@@ -85,8 +185,10 @@ def test_build_and_reload(tmp_path):
     assert np.array_equal(ep['leo_snr'], ctx['leo_snr'])
     assert np.array_equal(np.load(tmp_path / 'ds/train/episode_0001/runtime_demo/reward.npy'), ctx['reward'])
     meta = json.loads((tmp_path / 'ds/train/episode_0001/metadata.json').read_text())
-    assert meta['axes'] == dict(T=20, S=4, U=12, N_A=16)
+    assert meta['axes'] == dict(T=20, S=4, U=12, N_A=16, K=2)
     assert not (tmp_path / 'ds/train/episode_0001/haps_scatter.npy').exists() and 'haps_scatter' not in meta['files']
+    assert not (tmp_path / 'ds/train/episode_0001/leo_fspl_db.npy').exists() and 'leo_fspl_db' in meta['not_saved']
+    assert np.array_equal(ep['leo_pathloss_db'], ctx['leo_pathloss_db'])   # saved summary; parts recomputable
     with pytest.raises(FileExistsError):
         build(c, tmp_path / 'ds', parse_split('train=1'), log=lambda *_: None)
 

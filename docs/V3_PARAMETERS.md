@@ -11,11 +11,13 @@ Values are read from `leo_haps_ue_datagen/v3/config.py` (`PROFILES['datagen_sban
 | TLE file | `data/STARLINK_20261204.txt` | CelesTrak `GROUP=starlink`, 10,572 satellites, median epoch 2026-12-03 15:27 UTC | |
 | Time window | median epoch ± 2 days | SGP4 error stays a few km; ≥ 98.6 % of satellites pass the epoch-age check | |
 | Max TLE epoch age | 3 days (`max_epoch_age_days`) | satellites with an older/newer epoch are rejected | code choice |
-| Batch | 100 episodes (train 80 / validation 10 / test 10) | 11 batches per TLE file, ~4.6 GB each | |
+| Batch | 100 episodes (train 80 / validation 10 / test 10) | 11 batches per TLE file, ~6.7 GB each (~67 MB per episode) | |
 | Episode length `slots` × `dt_s` | 300 × 1 s | consecutive, non-overlapping 5-min windows | |
 | Seeds | `<epoch date> × 10000 + batch × 100 + i` | unique per TLE file, batch and episode | |
 | Weather scenario | clear → rain → storm, cycled per episode | rain rate 0 / 20 / 60 mm/h × (1 + 0.15·AR(1)) | **no effect in this profile**, see §4 |
-| Satellites kept `satellites` | 6 | the 6 satellites seen longest from the HAPS (elevation ≥ 30°) in the episode | |
+| Satellites kept `satellites` | 40 (research_ku: 6) | the 40 satellites seen longest from the HAPS (elevation ≥ 30°) in the episode, of ~110 that cross 30° in 300 s (~37 at once); ≥ 6–9 and on average ~20 usable backhaul candidates per slot | |
+| RST lookahead `rst_lookahead_s` | 240 s | orbit and availability continue 240 s after the episode (≥ longest pass above 30°, ~215 s), so `bh_rst_*` / `leo_rst_*` are not cut at the episode end (0 % censored) | |
+| Not saved | 11 LEO→UE intermediates [T,S,U] (`leo_fspl_db`, `leo_gas_db`, `leo_rain_db`, `leo_cloud_db`, `leo_clutter_db`, `leo_rx_power_w`, ...) | listed in `metadata.json` → `not_saved`; their sum `leo_pathloss_db`, `leo_snr`, `leo_full_rate_bps` are saved; `Context(config, seed, scenario, tle, start)` recomputes them exactly | |
 
 ## 2. Geometry
 
@@ -73,31 +75,53 @@ Values are read from `leo_haps_ue_datagen/v3/config.py` (`PROFILES['datagen_sban
 | Jitter / receiver offset | 0.3 µrad / 1 m | pointing error (Le et al., IEEE TAES 2023) | σ_Rd = 1 m: source unclear |
 | Responsivity / noise | 0.9 A/W / 10⁻⁷ A | | responsivity: source unclear |
 | Attenuation / stratosphere height | 0.02 km⁻¹ / 28 km | Beer–Lambert | |
-| Bandwidth | 1.55 GHz | ergodic capacity, Gauss–Legendre 256 points | |
+| Bandwidth `fso_bw_hz` (B_s^BH) | 15 MHz (research_ku: 1.55 GHz) | share of the LEO backhaul allocated to this HAPS; ergodic capacity, Gauss–Legendre 256 points | assumption (lowering the optical power instead collapses the SNR) |
 | Min capacity `fso_min_bps` | 1 Mbps | backhaul usable above this | |
-| Resulting capacity | Gbps range | | **≫ total UE demand: backhaul capacity is almost never the bottleneck** |
+| Resulting capacity | ~70 / 96 / 125 Mbps (p10 / median / p90), 4–8.7 bit/s/Hz | 35–46 % of the candidates are below the ~90 Mbps demand, the best one per slot is not | the backhaul choice matters |
 
-## 6. Sensing (fixed passive target, served by the HAPS first)
+## 6. Sensing (K critical UEs tracked by the HAPS only)
 
 | Parameter | Value | Meaning / source | Check |
 |---|---|---|---|
-| Target position | 2 km east of the HAPS nadir | fixed | |
-| Reserved power `sensing_power_w` | 7 W (research_ku: 8 W) | taken before any UE; leaves 3 W for communication | |
-| Required SNR `sensing_min_snr_db` | 13 dB | needs ≈ 6.87 W, so 7 W is enough | **tables generator uses 21.14 dB** (P_d ≥ 0.9, P_fa = 10⁻⁶) |
+| Targets `sensing_targets` (K) | 2 | the K fastest critical UEs of the episode (`sensing_target_ue`); the target moves with its UE | |
+| Sensing node | HAPS only (monostatic) | no LEO sensing | |
+| Sensing power | decision variable, cap `sensing_power_w` = 7 W in total (research_ku: 8 W) | data stores `sensing_snr_per_w` and `sensing_required_w` = Γ / γ̃; the demo gives each feasible target its minimum power, cheapest first | |
+| Required SNR `sensing_min_snr_db` | 13 dB | needs ≈ 2.0–2.6 W per target with 256 pulses inside the 10 km disc | **tables generator uses 21.14 dB** (P_d ≥ 0.9, P_fa = 10⁻⁶) |
 | RCS | 1 m² | | |
-| Pulses × pulse length | 64 × 10 µs | | |
+| Pulses × pulse length | 256 × 10 µs = 2.56 ms dwell (was 64) | raised so that 2 targets fit in the 10 W HAPS budget | assumption |
 | Rx gain / NF / extra loss | 30 dBi / 5.82 dB / 0 dB | | |
 | P_fa | 10⁻⁶ | | |
+| Interference | `sensing_coupling_gain` = \|h_uᴴ a_q\|²/N_A per watt | co-channel radar beams; a target UE removes its own sensing sequence | assumption |
+| QoE | Q_q,sen = min(1, γ_q / Γ), weight ω_C, Q_min,C | a sensing target counts as a critical user; it is "critical satisfied" only with both rate and sensing | |
 
-## 7. UE classes, demand and QoE
+## 7. UE classes, demand and QoE (3GPP-mapped)
 
-| Parameter | Value | Meaning / source | Check |
+| Parameter | Critical | Important | Normal | Meaning / source |
+|---|---|---|---|---|
+| Users | rescue, medical, ambulances | public safety, government | civilians | |
+| 5QI (`fiveqi_c/i/n`) | 67 MC video, GBR | 70 MC data, non-GBR | 9 best effort, non-GBR | TS 23.501 Table 5.7.4-1 (`config.FIVEQI`) |
+| PDB / PER | 100 ms / 10⁻³ | 200 ms / 10⁻⁶ | 300 ms / 10⁻⁶ | metadata only (`ue_pdb_ms`, `ue_per`): latency and errors are not simulated |
+| Fraction | 20 % | 30 % | 50 % | first K UEs forced critical, UE K important, UE K+1 normal |
+| Required rate (datagen_sband) | 3 Mbps | 2 Mbps | 1 Mbps | × U(0.8, 1.2) per UE, constant within an episode; TS 22.261 §7.4: public safety ~3.5 Mbps, satellite pedestrian 1 Mbps (research_ku keeps 1 / 3 / 5 Mbps) |
+| Weight ω | 5 | 3 | 1 | priority weight in network QoE |
+| Minimum QoE | 1.0 | 0.8 | 0.6 | deficit = max(0, Q_min − Q) |
+
+Total demand with 50 UEs is about 90 Mbps.
+
+### DRL reward (`dataset_loader.slot_reward`, runtime parameter `reward`)
+
+r_t = Q/W − λ_D D/W − λ_C D_C/(N_C+K) − λ_BH H_BH − λ_UE H_UE/U, with W = Σ_u ω_u + K ω_C.
+
+| Term | Meaning | Range | Weight |
 |---|---|---|---|
-| Class fractions | critical 20 %, important 30 %, normal 50 % | first 3 UEs forced to one of each class | |
-| Required rate | 2 / 6 / 10 Mbps × U(0.8, 1.2) (research_ku: 1 / 3 / 5) | 2× the tables generator's 1 / 5 Mbps; constant within an episode | calibrated load |
-| Weight ω | 5 / 3 / 1 | priority weight in network QoE | |
-| Minimum QoE | 1.0 / 0.8 / 0.6 | deficit = max(0, Q_min − Q) | |
-| λ_D / λ_H | 1.0 / 0.05 | penalty weights in `reward` (runtime example only) | |
+| Q/W (`reward_qoe`) | weighted QoE, Q_u = min(1, r_u/R_u); each sensing target adds ω_C · min(1, γ_q/Γ) | [0, 1] | 1 |
+| D/W (`reward_deficit`) | weighted shortfall below Q_min of every user and sensing target | [0, 1] | λ_D = `lambda_deficit` = 1.0 |
+| D_C/(N_C+K) (`reward_critical`) | mean critical shortfall: constraint C1 and critical sensing | [0, 1] | λ_C = `lambda_critical` = 2.0 |
+| H_BH (`handover_bh`) | backhaul handover (0.5 when switching from or to "no LEO") | {0, 0.5, 1} | λ_BH = `lambda_bh_ho` = 0.1 |
+| H_UE/U (`handover_ue`) | fraction of UEs that change serving node | [0, 1] | λ_UE = `lambda_ue_ho` = 0.1 |
+
+One real datagen_sband episode (demo heuristic): reward 0.75–1.0 per slot; one UE in outage costs 0.19 (critical),
+0.037 (important), 0.011 (normal); an unserved sensing target 0.19, as a critical user.
 
 ## 8. Items flagged for review
 
@@ -106,7 +130,11 @@ Values are read from `leo_haps_ue_datagen/v3/config.py` (`PROFILES['datagen_sban
    but at 2 GHz the loss is only of the order of 0.01–0.1 dB even in heavy rain, far below the 3–6 dB shadowing, so
    the data stays realistic. The clear / rain / storm scenario label is therefore only cosmetic in this profile.
    The FSO LEO→HAPS path is above the weather (HAPS at 20 km).
-2. **FSO backhaul is never binding**: Gbps capacity versus a total demand of a few hundred Mbps.
+2. **FSO backhaul bandwidth is a share, not the terminal rate**: B_BH = 15 MHz is chosen so that the capacity
+   (~70–125 Mbps) is comparable to the ~90 Mbps demand; a real optical terminal is Gbps-class.
 3. **Sensing threshold 13 dB** versus 21.14 dB for the sensing QoS of the tables generator.
 4. LEO S-band and Ka-band link budgets follow 3GPP TR 38.821 and are still to be verified against the TR.
 5. FSO σ_Rd = 1 m and responsivity 0.9 A/W have no confirmed source.
+6. **Low load with 3GPP rates**: ~90 Mbps for 50 UEs, so the HAPS and the backhaul are rarely the bottleneck; raise
+   the number of UEs or lower the FSO capacity for a harder problem.
+7. 5QI characteristics and TS 22.261 rates are from Rel-17 and are still to be checked against the cited release.

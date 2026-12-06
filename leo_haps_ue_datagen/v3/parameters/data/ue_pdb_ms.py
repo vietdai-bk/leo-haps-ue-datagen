@@ -1,6 +1,6 @@
-"""sensing_beam | w̄_q,H,sen | sqrt(W)
-sqrt(P_sen/N_A) a_q
-
+"""ue_pdb_ms | PDB_u | ms
+Packet delay budget of 5QI_u
+Metadata from the 5QI table; latency is not simulated.
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return (np.sqrt(g("sensing_reserved_w")[0]/g("antenna_count"))*g("sensing_steering")).astype(np.complex64)
+    return np.array([FIVEQI[int(q)][2] for q in g("ue_5qi")],dtype=float)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('data', 'sensing_beam')
+    main('data', 'ue_pdb_ms')

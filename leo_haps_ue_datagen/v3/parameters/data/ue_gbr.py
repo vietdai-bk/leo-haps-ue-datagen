@@ -1,6 +1,6 @@
-"""sensing_north_m | sensing_north_m | m
-Value from selected shared config
-Ku: 0.0; 2 GHz: 0.0. Proposed configuration, edit config JSON; not independently random.
+"""ue_gbr | 1{GBR_u} | bool
+Resource type of 5QI_u is GBR
+
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return c.sensing_north_m
+    return np.array([FIVEQI[int(q)][0]=="GBR" for q in g("ue_5qi")],dtype=bool)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('config', 'sensing_north_m')
+    main('data', 'ue_gbr')

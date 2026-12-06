@@ -1,6 +1,6 @@
 """bh_rst_censored | censored | bool
-True if run extends to episode boundary
-
+True if the run extends to the end of the lookahead
+RST then only a lower bound. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites).
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,7 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return rst(g("bh_available"),c.dt_s)[1]
+    full=np.concatenate([g("bh_available"),ctx.lookahead("bh_available")])
+    return rst(full,c.dt_s)[1][:c.slots]
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

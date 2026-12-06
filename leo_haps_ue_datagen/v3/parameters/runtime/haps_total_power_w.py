@@ -1,5 +1,5 @@
 """haps_total_power_w | P_H | W
-Σ p_u+P_H,sen
+Σ p_u+Σ_q P_q,sen
  Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return g("ue_power_w").sum(axis=1)+g("sensing_reserved_w")
+    return g("ue_power_w").sum(axis=1)+g("sensing_alloc_w").sum(axis=1)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

@@ -2,7 +2,7 @@
 
 ## Generate the episode dataset
 
-**On your own machine** (Linux / macOS, Python ≥ 3.10, ~50 GB free disk for all batches):
+**On your own machine** (Linux / macOS, Python ≥ 3.10 64-bit, ~75 GB free disk for all batches):
 
 ```bash
 git clone https://github.com/vietdai-bk/leo-haps-ue-datagen.git
@@ -12,9 +12,9 @@ python3 -m venv .venv
 .venv/bin/python -m leo_haps_ue_datagen.v3.batches --tle data/STARLINK_20261204.txt
 ```
 
-This writes 11 batches × 100 episodes (880 train / 110 validation / 110 test, ~4.6 GB and ~10–15 min per batch)
+This writes 11 batches × 100 episodes (880 train / 110 validation / 110 test, ~6.7 GB and ~10–15 min per batch)
 to `output/v3_datagen_sband_STARLINK_20261204/batch_00` … `batch_10`. With less disk, run part of it, e.g.
-`--batches 0-2` (~14 GB), or write elsewhere with `--out /path/to/disk`. The run checks the free space first and,
+`--batches 0-2` (~20 GB), or write elsewhere with `--out /path/to/disk`. The run checks the free space first and,
 if interrupted, the same command resumes at the first unfinished batch. On Windows use `.venv\Scripts\python`.
 
 **On Google Colab:** open
@@ -38,6 +38,18 @@ for batch in sorted(Path("output").glob("v3_datagen_sband_*/batch_*")):
 ep = Episode(episodes["train"][0])
 ep["leo_snr"]          # full array [T, S, U]
 ep.slot(0)             # state of one slot: haps_csi [U, N_A], bh_capacity_bps [S], leo_full_rate_bps [S, U], ...
+```
+
+One environment step of AM-PPO–SCA: the agent chooses the backhaul LEO `a` and the UE association `x`, then RZF + SCA
+set the HAPS beams and powers ([`v3/rzf_sca.py`](leo_haps_ue_datagen/v3/rzf_sca.py)) and `slot_reward` scores the slot:
+
+```python
+from leo_haps_ue_datagen.v3.dataset_loader import slot_reward
+from leo_haps_ue_datagen.v3.rzf_sca import solve_slot
+
+o = ep.slot(t)
+res, p_sen, info = solve_slot(o, a, x)          # info['path']: 'closed_form' (all demands met) or 'sca'
+r, terms = slot_reward(o, a, x, p_sen, res['rate_bps'], prev=(a_prev, x_prev))
 ```
 
 Array names, units and formulas: [`leo_haps_ue_datagen/v3/PARAMETER_REGISTER.csv`](leo_haps_ue_datagen/v3/PARAMETER_REGISTER.csv);
@@ -76,7 +88,7 @@ are rejected, so one file covers about ±2 days around its epoch. To use a newer
 2 hours), save it as `data/STARLINK_<yyyymmdd>.txt` and pass it to `--tle` / set `TLE` in the notebook.
 
 **Episode batches** (`v3.batches`, also used by the notebook). The ±2-day window of the TLE file is cut into
-consecutive batches (11 batches of 100 × 300-s episodes, ~4.6 GB each). `--batches` (notebook: `BATCHES`) is `all`,
+consecutive batches (11 batches of 100 × 300-s episodes, ~6.7 GB each). `--batches` (notebook: `BATCHES`) is `all`,
 a list `0,2,5` or a range `0-8`; `--split` (`SPLIT`) sets the episodes per batch. Start times and seeds follow from the
 file's epoch and the batch number, so batches and TLE files never overlap. Output goes to
 `<out>/v3_<profile>_<TLE name>/batch_XX/` (notebook: Google Drive with `SAVE_TO_DRIVE = True`). The run stops if
@@ -125,6 +137,6 @@ Check code against the registry: `python leo_haps_ue_datagen/v3/audit_parameters
 | Satellite–UE | 2 GHz, 30 MHz, EIRP 78.77 dBm (30 dBi), UE 0 dBi, NF 7 dB | 3GPP TR 38.821 LEO-600 S-band (to verify) |
 | Satellite–HAPS RF | 20 GHz, 400 MHz, EIRP 60 dBm, HAPS 40 dBi, NF 2 dB | 3GPP TR 38.821 LEO-600 Ka (to verify); HAPS side assumed |
 | Satellite–HAPS FSO | 1550 nm, θ_div 20 µrad, 15 dBm, 1550 MHz, D_r 8 cm, α 0.02 /km, H_st 28 km | σ_Rd = 1 m and responsivity 0.9 A/W of unknown origin |
-| Sensing | RCS 1 m², 64 × 10 µs pulses, P_fa 10⁻⁶ | ground clutter not modelled |
-| QoS | critical 1 Mbps / 10 ms, normal 5 Mbps / 100 ms (`--qos high`: 10 / 25 Mbps) | after 3GPP TS 22.261 / 23.501 |
+| Sensing | tables: RCS 1 m², 64 × 10 µs pulses, P_fa 10⁻⁶. v3: K = 2 critical UEs tracked by the HAPS only, 256 pulses, sensing power is a decision (≤ 7 W) | ground clutter not modelled |
+| QoS | tables: critical 1 Mbps / 10 ms, normal 5 Mbps / 100 ms (`--qos high`: 10 / 25 Mbps). v3 `datagen_sband`: critical 3 Mbps (5QI 67), important 2 Mbps (5QI 70), normal 1 Mbps (5QI 9) | after 3GPP TS 22.261 / 23.501 |
 | Weather (v3) | clear / rain / storm, rain attenuation per ITU-R P.838 | approximate |

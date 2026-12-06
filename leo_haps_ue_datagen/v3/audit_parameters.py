@@ -21,14 +21,15 @@ ROOT = Path(__file__).resolve().parent
 REG = json.loads((ROOT / 'parameter_registry.json').read_text(encoding='utf-8'))
 NAMES = {r['name'] for r in REG}
 # Array dimensions define shapes/loops everywhere; they are implicit dependencies.
-DIMS = {'slots', 'ues', 'satellites', 'nx', 'ny', 'antennas'}
+DIMS = {'slots', 'ues', 'satellites', 'nx', 'ny', 'antennas', 'sensing_targets'}
 # Demo runtime modules evaluate the loader's full per-slot state (Episode.slot + heuristic).
 OPAQUE = {'ctx.demo_action', 'ctx.demo_result', 'ctx._episode'}
 # Helpers that receive the whole Config and read fields internally (geometry.py / model_helpers.py).
 HELPER_READS = {'haps': {'lat_deg', 'lon_deg', 'haps_alt_m'}, 'ground': {'lat_deg', 'lon_deg'}, 'upa': {'nx', 'ny'}}
 # Shared generators read Config directly; their reads are attributed to the parameters that call them.
 SHARED = {'ctx.orbit': ['sat_xyz', 'sat_id'], 'ctx.mobility': ['ue_class', 'ue_en', 'required_rate_bps'],
-          'ctx.demo_action': [], 'ctx.demo_result': [], 'ctx._episode': []}
+          'ctx.demo_action': [], 'ctx.demo_result': [], 'ctx._episode': [],
+          'ctx.lookahead': ['bh_rst_oracle_s', 'bh_rst_censored', 'leo_rst_oracle_s', 'leo_rst_censored']}
 
 
 def code_deps(path):
@@ -134,7 +135,8 @@ def dynamic_audit(graph, cfg_reads, seed=7):
         return {r['name']: ctx.get(r['name']) for r in REG}
     ref = evaluate(base)
     # Dimension fields change shapes everywhere; orbit/mobility have their own constraints.
-    skip = {'slots', 'ues', 'satellites', 'nx', 'ny', 'dt_s', 'profile', 'environment', 'max_streams'}
+    skip = {'slots', 'ues', 'satellites', 'nx', 'ny', 'dt_s', 'profile', 'environment', 'max_streams',
+            'sensing_targets'}
     for f in fields(base):
         if f.name in skip: continue
         v = getattr(base, f.name); nv = bump(v)

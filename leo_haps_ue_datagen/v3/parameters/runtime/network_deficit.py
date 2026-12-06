@@ -1,5 +1,5 @@
 """network_deficit | D_net | 1
-Σ_u ω_u δ_u
+Σ_u ω_u δ_u + ω_C Σ_q max(0,Q_min,C−Q_q,sen)
  Example values from the fixed demo heuristic.
 """
 if __name__ == "__main__" and not __package__:
@@ -12,7 +12,7 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return g("qoe_deficit")@g("priority_weight")
+    return g("qoe_deficit")@g("priority_weight")+c.weight_c*np.maximum(0,c.qmin_c-g("sensing_qoe")).sum(axis=1)
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main

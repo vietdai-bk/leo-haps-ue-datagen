@@ -1,6 +1,6 @@
-"""sensing_east_m | sensing_east_m | m
+"""lambda_ue_ho | λ_UE | 1
 Value from selected shared config
-Ku: 2000.0; 2 GHz: 2000.0. Proposed configuration, edit config JSON; not independently random.
+Ku: 0.1; 2 GHz: 0.1. Proposed configuration, edit config JSON; not independently random. Reward cost when every UE changes its serving node (per fraction of UEs).
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,8 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return c.sensing_east_m
+    return c.lambda_ue_ho
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
-    main('config', 'sensing_east_m')
+    main('config', 'lambda_ue_ho')

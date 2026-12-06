@@ -1,6 +1,6 @@
 """bh_rst_oracle_s | T_rem | s
-Backward contiguous available-run length × Δt
-BH model forecast with known orbit; LEO-UE RST evaluation only (future fading).
+Contiguous available-run length from t × Δt, over episode + lookahead
+BH model forecast with known orbit. Lookahead: availability continues rst_lookahead_s after the episode end (same seed and satellites).
 """
 if __name__ == "__main__" and not __package__:
     import sys
@@ -12,7 +12,8 @@ from leo_haps_ue_datagen.v3.model_helpers import *
 def compute(ctx):
     c = ctx.c
     g = ctx.get
-    return rst(g("bh_available"),c.dt_s)[0]
+    full=np.concatenate([g("bh_available"),ctx.lookahead("bh_available")])
+    return rst(full,c.dt_s)[0][:c.slots]
 
 if __name__ == '__main__':
     from leo_haps_ue_datagen.v3.parameter_cli import main
