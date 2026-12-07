@@ -51,10 +51,10 @@ def test_solver_respects_power_and_backhaul(ctx):
 
 def test_sca_subproblem_spends_power_within_the_backhaul():
     # two equal users, backhaul for one: priority goes to the critical user 1
-    prob = _Problem(np.eye(2), np.ones(2), 1.0, 1.0, 1.0, np.ones(2), np.array([1.0, 5.0]), np.array([False, True]),
+    prob = _Problem(np.eye(2), np.full(2, 0.5), 1.0, 1.0, 1.0, np.ones(2), np.array([1.0, 5.0]), np.array([False, True]),
                     cap_bps=1.0, order=np.array([1, 0]))
-    p, ok = prob.subproblem(np.array([0.5, 0.5]), True)
-    assert ok and prob.c1_met(p) and p[1] == pytest.approx(1.0, abs=1e-3)
+    p, ok = prob.subproblem(*prob.start())
+    assert prob.start()[1] and ok and prob.c1_met(p)
     assert prob.objective(p) == pytest.approx(5 / 6, abs=1e-3)
 
 

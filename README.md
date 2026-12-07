@@ -119,6 +119,20 @@ Constraints in the masks and the solver (all profiles): one available LEO per sl
 (C3), shared HAPS power (C5), backhaul capacity (C7, also inside the SCA). If a critical UE on the HAPS would miss its
 rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are assumptions, not values from a standard.
 
+## Train AM-PPO-SCA (`drl/`)
+
+```bash
+.venv/bin/pip install -r requirements-drl.txt      # adds PyTorch
+.venv/bin/python -m drl.am_ppo train --data output/v3_paper_ku_STARLINK_20261206_24h --out runs/am_ppo
+.venv/bin/python -m drl.am_ppo eval  --data output/v3_paper_ku_STARLINK_20261206_24h --model runs/am_ppo/best.pt --split test
+```
+
+One slot is one step ([`drl/env.py`](drl/env.py)): the agent chooses the LEO (A), then assigns the UEs one by one in priority
+order (X), each choice masked and conditioned on A and the UEs assigned before; RZF + SCA then set the powers (P).
+Reward: `(1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall`, the weighted QoE objective with C1 as a penalty.
+Handovers and sensing are reported, not rewarded. `eval` also runs three masked rules on the same episodes (HAPS-first or
+LEO-first with the largest backhaul; enough capacity, then the longest remaining service time).
+
 ## Scenario (profile `datagen_sband`)
 
 | Component | Default |
