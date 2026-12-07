@@ -68,7 +68,8 @@ def test_sca_improves_on_equal_power_when_overloaded():
     g = np.abs(h[sel].conj() @ v) ** 2
     cls = o['ue_class'][sel]
     prob = _Problem(g, sensing_interference(o, p_sen)[sel] + o['haps_noise_w'], float(o['haps_noise_w']), p_com,
-                    c.haps_bw_hz, o['required_rate_bps'][sel], np.array([5.0, 3, 1])[cls], cls == 0)
+                    c.haps_bw_hz, o['required_rate_bps'][sel], np.array([5.0, 3, 1])[cls], cls == 0,
+                    float(o['bh_capacity_bps'][a - 1]), np.argsort(cls, kind='stable'))
     assert info['objective'] >= prob.objective(np.full(sel.size, 1 / sel.size)) - 1e-9
     assert info['objective'] == pytest.approx(prob.objective(p[sel] / p_com), abs=1e-6)
     if info['c1_met']:

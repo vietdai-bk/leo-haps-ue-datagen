@@ -12,7 +12,7 @@ T0 = 290.0                 # K, noise reference temperature
 RE = 6371000.0             # m, spherical Earth
 MU = 398600441800000.0     # m^3/s^2
 
-ENVIRONMENTS = ('dense_urban', 'urban', 'suburban')
+ENVIRONMENTS = ('dense_urban', 'urban', 'suburban', 'los')
 
 # Standardized 5QI characteristics, 3GPP TS 23.501 Table 5.7.4-1 (Rel-17):
 # 5QI -> (resource type, default priority level, packet delay budget [ms], packet error rate, example service).
@@ -172,6 +172,17 @@ PROFILES = {
 PROFILES['datagen_sband'] = replace(PROFILES['repo_2ghz'], profile='datagen_sband', haps_bw_hz=20e6, ues=50,
                                     max_streams=50, sensing_power_w=7.0, satellites=40, fso_bw_hz=15e6,
                                     rate_c_bps=3e6, rate_i_bps=2e6, rate_n_bps=1e6)
+
+# Paper profile, following the system model of the AM-PPO-SCA slides: Ku-band LEO-UE link with rain / cloud loss,
+# HAPS-UE at 2 GHz with free-space loss in line of sight (Rician K = 5 only for the MU-MIMO channel vectors), FSO
+# backhaul, HAPS-only sensing. The slides fix no load or array size: 8 x 8 elements and the demand are chosen so that
+# the association and the power allocation both matter. 24 dBi = 30 dBi - 6 dB for a quarter of the elements;
+# 16 x more pulses (41 ms dwell) keep the sensing power of the 16 x 16 array.
+PROFILES['paper_ku'] = replace(PROFILES['datagen_sband'], profile='paper_ku', leo_f_hz=12e9, ue_leo_rx_gain_db=30.0,
+                               gas_zenith_db=0.15, cloud_coeff_db_m2_kg=0.08, rain_k=0.024,
+                               environment='los', sf_los_db=0.0, nx=8, ny=8, haps_peak_gain_db=24.0,
+                               sensing_rx_gain_db=24.0, sensing_pulses=4096,
+                               rate_c_bps=15e6, rate_i_bps=10e6, rate_n_bps=5e6)
 
 
 def profile(name, **overrides):

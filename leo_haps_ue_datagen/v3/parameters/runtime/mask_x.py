@@ -1,4 +1,4 @@
-"""Conditional association mask for the heuristic prefix (outage/HAPS/selected LEO)."""
+"""Association mask for the heuristic prefix (outage/HAPS/selected LEO): connectivity and remaining backhaul / LEO time; outage only if unreachable."""
 if __name__ == "__main__" and not __package__:
     import sys
     from pathlib import Path

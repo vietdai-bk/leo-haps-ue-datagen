@@ -30,9 +30,9 @@ This writes exactly 3 batches × 96 episodes (288 × 300 s, ~19 GB, ~30–45 min
 **On Google Colab:** open
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb)
 [`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb) and choose Runtime → Run all. The notebook generates the
-best day of the TLE file (the `--hours 24` run above), then checks that the 288 episodes cover the 24 h without gaps and
-contain no NaN/Inf. Settings are in the second cell (`TLE`, `SAVE_TO_DRIVE`, `DOWNLOAD_ZIP`). The day (~19 GB) does
-not fit in a free 15 GB Google Drive; after a disconnect, run the generation cell again to resume.
+best day of the TLE file (the `--hours 24` run above, with `--profile paper_ku`), then checks that the 288 episodes cover the 24 h without gaps and
+contain no NaN/Inf. Settings are in the second cell (`TLE`, `SAVE_TO_DRIVE`, `DOWNLOAD_ZIP`). The day (~12 GB)
+needs a nearly empty free 15 GB Google Drive; after a disconnect, run the generation cell again to resume.
 Then, in the same session, [`notebooks/check_v3_data.ipynb`](notebooks/check_v3_data.ipynb) checks the dataset:
 structure, time coverage, NaN/Inf, the availability / capacity / RST formulas, physical ranges, per-split
 statistics with plots, a visual tour of one episode (UE map, sky plot of the satellites seen from the HAPS,
@@ -102,6 +102,22 @@ a list `0,2,5` or a range `0-8`; `--split` (`SPLIT`) sets the episodes per batch
 file's epoch and the batch number, so batches and TLE files never overlap. Output goes to
 `<out>/v3_<profile>_<TLE name>/batch_XX/` (notebook: Google Drive with `SAVE_TO_DRIVE = True`). The run stops if
 the disk is too small, and a rerun skips finished batches.
+
+## Paper profile `paper_ku`
+
+Follows the AM-PPO-SCA system model; the Colab notebook uses it (`--profile paper_ku` on the command line). Differences
+from `datagen_sband` below:
+
+| Item | `paper_ku` |
+|---|---|
+| LEO-UE | Ku band, 12 GHz, UE terminal 30 dBi, rain and cloud loss (the weather scenarios matter) |
+| HAPS-UE | 2 GHz, free-space loss, always line of sight; Rician K = 5 small-scale fading for the MU-MIMO channel |
+| HAPS array | 8 x 8, 24 dBi; sensing with 4096 pulses (41 ms dwell), HAPS only |
+| Demand | critical / important / normal 15 / 10 / 5 Mbps, x U(0.8, 1.2) per UE |
+
+Constraints in the masks and the solver (all profiles): one available LEO per slot (C2), every reachable UE has one node
+(C3), shared HAPS power (C5), backhaul capacity (C7, also inside the SCA). If a critical UE on the HAPS would miss its
+rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are assumptions, not values from a standard.
 
 ## Scenario (profile `datagen_sband`)
 

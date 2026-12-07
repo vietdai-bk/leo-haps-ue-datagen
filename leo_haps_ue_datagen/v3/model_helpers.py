@@ -16,6 +16,7 @@ LOS = {
     'dense_urban': np.array([28.2, 33.1, 39.8, 46.8, 53.7, 61.2, 73.8, 82.0, 98.1]),
     'urban': np.array([24.6, 38.6, 49.3, 61.3, 72.6, 80.5, 91.9, 96.8, 99.2]),
     'suburban': np.array([78.2, 86.9, 91.9, 92.9, 93.5, 94.0, 94.9, 95.2, 99.8]),
+    'los': np.full(9, 100.0),                             # always line of sight (free-space model)
 }
 
 
