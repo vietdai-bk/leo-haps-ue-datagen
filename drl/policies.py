@@ -2,8 +2,10 @@
 
   am_ppo           pi(A | s) * prod_u pi(x_u | s, A, x_1 .. x_{u-1}), resource-aware masks (proposed)
   ppo, ddpg, sac   pi(A | s) * prod_u pi(x_u | s): independent choices without masks; an infeasible one gives no service
+  ppo_mask         ablation: ppo with the masks of am_ppo
+  ar_ppo           ablation: am_ppo without masks
 
-For am_ppo the UEs assigned so far enter through the remaining backhaul and LEO time and the beam overlap with the UEs
+For am_ppo and ar_ppo the UEs assigned so far enter through the remaining backhaul and LEO time and the beam overlap with the UEs
 already on the HAPS (Env.ue), so PPO updates need no recurrence.
 """
 import numpy as np
@@ -12,7 +14,8 @@ from torch import nn
 
 from drl.env import N_GLOBAL, N_LEO, N_STATIC, N_UE
 
-ALGOS = {'am_ppo': 'AM-PPO-SCA', 'ppo': 'PPO-SCA', 'ddpg': 'DDPG-SCA', 'sac': 'SAC-SCA'}
+ALGOS = {'am_ppo': 'AM-PPO-SCA', 'ppo': 'PPO-SCA', 'ddpg': 'DDPG-SCA', 'sac': 'SAC-SCA',
+         'ppo_mask': 'PPO-SCA with masks', 'ar_ppo': 'AM-PPO-SCA without masks'}
 
 
 def mlp(*n):
@@ -35,11 +38,11 @@ class Policy(nn.Module):
 
     def __init__(self, algo='am_ppo', d=64):
         super().__init__()
-        self.autoregressive = algo == 'am_ppo'
+        self.conditioned, self.masks = algo in ('am_ppo', 'ar_ppo'), algo in ('am_ppo', 'ppo_mask')
         self.leo_enc, self.ue_enc = mlp(N_LEO, d, d), mlp(N_STATIC, d, d)
         self.ctx = mlp(2 * d + N_GLOBAL, d, d)
         self.leo_head = mlp(2 * d, d, 1)
-        self.ue_head = mlp(N_UE + 2 * d if self.autoregressive else N_STATIC + d, d, d, 3)
+        self.ue_head = mlp(N_UE + 2 * d if self.conditioned else N_STATIC + d, d, d, 3)
         self.value = mlp(d, d, 1)
         for head in (self.leo_head, self.ue_head):            # start close to uniform over the allowed actions
             nn.init.zeros_(head[-1].bias)
@@ -67,16 +70,23 @@ class Policy(nn.Module):
         z = ctx.unsqueeze(-2).expand(*b['ue'].shape[:-1], ctx.shape[-1])
         return la, masked(self.ue_head(torch.cat([b['ue'], z], -1)), torch.tensor([False, True, True])), ctx
 
-    def evaluate(self, b):
-        """Log-probability, entropy and state value of stored transitions."""
-        if self.autoregressive:
-            e, ctx = self.encode(b['leo'], b['ue'], b['glob'])
-            la = masked(self.leo_logits(e, ctx), b['mask'])
-            z = torch.cat([self.chosen(e, b['a']), ctx], -1).unsqueeze(1).expand(-1, b['uf'].shape[1], -1)
-            lx = masked(self.ue_head(torch.cat([b['uf'], z], -1)), b['um'])
+    def _heads(self, b):
+        """Log-probabilities of A and of every x_u for stored transitions, and ctx."""
+        if not (self.conditioned or self.masks):
+            return self.independent(b)
+        e, ctx = self.encode(b['leo'], b['ue'], b['glob'])
+        la = masked(self.leo_logits(e, ctx), b['mask'])
+        uf, z = b['uf'], ctx
+        if self.conditioned:
+            z = torch.cat([self.chosen(e, b['a']), ctx], -1)
         else:
-            la, lx, ctx = self.independent(b)
-        logp = la.gather(1, b['a'][:, None]).squeeze(1) + lx.gather(2, b['x'][..., None]).squeeze(2).sum(1)
+            uf = uf[..., :N_STATIC]
+        return la, masked(self.ue_head(torch.cat([uf, z.unsqueeze(1).expand(-1, uf.shape[1], -1)], -1)), b['um']), ctx
+
+    def evaluate(self, b):
+        """Log-probability of each decision [B, 1+U] (A, then the UEs), joint entropy and state value."""
+        la, lx, ctx = self._heads(b)
+        logp = torch.cat([la.gather(1, b['a'][:, None]), lx.gather(2, b['x'][..., None]).squeeze(2)], 1)
         return logp, entropy(la) + entropy(lx).sum(1), self.value(ctx).squeeze(-1)
 
     @torch.no_grad()
@@ -84,30 +94,35 @@ class Policy(nn.Module):
         """Choose A and X for the current slot and set them in env; returns the transition."""
         pick = (lambda lp: lp.argmax(-1)) if greedy else (lambda lp: torch.distributions.Categorical(logits=lp).sample())
         t = {k: torch.as_tensor(v)[None] for k, v in obs.items()}
-        if not self.autoregressive:
+        if not (self.conditioned or self.masks):
             la, lx, ctx = self.independent(t)
             a, x = pick(la[0]), pick(lx[0])
             env.apply(int(a), x.numpy())
-            logp = la[0, a] + lx[0].gather(1, x[:, None]).sum()
-            return dict(obs, a=int(a), x=x.numpy(), logp=float(logp), v=float(self.value(ctx)))
+            logp = torch.cat([la[0, a][None], lx[0].gather(1, x[:, None]).squeeze(1)])
+            return dict(obs, a=int(a), x=x.numpy(), logp=logp.numpy(), v=float(self.value(ctx)))
+        if not self.masks:                                    # always a LEO and a node, feasible or not
+            obs = dict(obs, mask=np.arange(len(obs['mask'])) > 0)
+            t['mask'] = torch.as_tensor(obs['mask'])[None]
         e, ctx = self.encode(t['leo'], t['ue'], t['glob'])
         la = masked(self.leo_logits(e, ctx), t['mask'])[0]
         a = int(pick(la))
-        logp = float(la[a])
-        z = torch.cat([self.chosen(e, torch.tensor([a])), ctx], -1)[0]
+        z = (torch.cat([self.chosen(e, torch.tensor([a])), ctx], -1) if self.conditioned else ctx)[0]
         env.begin(a)
-        uf, um, xs = [], [], []
+        uf, um, xs, logp = [], [], [], [float(la[a])]
         for _ in range(env.c.ues):
             f, m = env.ue()
-            if m.sum() == 1:
-                x = int(np.argmax(m))
-            else:
-                lx = masked(self.ue_head(torch.cat([torch.as_tensor(f), z])), torch.as_tensor(m))
+            if not self.masks:
+                m = np.array([False, True, True])
+            x, lp = int(np.argmax(m)), 0.0
+            if m.sum() > 1:
+                g = torch.as_tensor(f if self.conditioned else f[:N_STATIC])
+                lx = masked(self.ue_head(torch.cat([g, z])), torch.as_tensor(m))
                 x = int(pick(lx))
-                logp += float(lx[x])
+                lp = float(lx[x])
             env.assign(x)
-            uf.append(f), um.append(m), xs.append(x)
-        return dict(obs, a=a, uf=np.array(uf), um=np.array(um), x=np.array(xs), logp=logp, v=float(self.value(ctx)))
+            uf.append(f), um.append(m), xs.append(x), logp.append(lp)
+        return dict(obs, a=a, uf=np.array(uf), um=np.array(um), x=np.array(xs), logp=np.array(logp, np.float32),
+                    v=float(self.value(ctx)))
 
 
 class Critic(nn.Module):

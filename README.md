@@ -124,7 +124,7 @@ rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are ass
 ```bash
 .venv/bin/pip install -r requirements-drl.txt      # adds PyTorch
 D=output/v3_paper_ku_STARLINK_20261206_24h
-for a in am_ppo ppo ddpg sac; do .venv/bin/python -m drl.train train --algo $a --data $D --out runs/$a; done
+for a in am_ppo ppo ddpg sac ppo_mask ar_ppo; do .venv/bin/python -m drl.train train --algo $a --data $D --out runs/$a; done
 .venv/bin/python -m drl.train eval --data $D --models runs/*/best.pt --split test --out runs/test.json
 ```
 
@@ -139,9 +139,12 @@ Reward, with H_BH = 1 when the backhaul LEO changes and H_UE the share of UEs th
 |---|---|
 | AM-PPO-SCA (proposed) | autoregressive: each UE given A and the UEs assigned before; resource-aware masks |
 | PPO-SCA, DDPG-SCA, SAC-SCA | independent choices given the state, no masks; an infeasible choice gives no service |
+| Ablations | PPO-SCA with the masks (`ppo_mask`); AM-PPO-SCA without masks (`ar_ppo`) |
 | Rules (masked) | HAPS-first or LEO-first with the largest backhaul; enough capacity, then longest remaining service time; keep the LEO until it is lost |
 
-All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration.
+All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration. PPO clips the probability ratio of
+each decision (A and every UE) separately. Validation tries the most likely and sampled actions and keeps the better way
+for the test. `paper_ku` uses lambda_critical = 2, lambda_bh_ho = 1, lambda_ue_ho = 0.1.
 
 ## Scenario (profile `datagen_sband`)
 

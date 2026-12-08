@@ -5,7 +5,7 @@ torch = pytest.importorskip('torch')
 
 from drl.env import N_UE, RULES, Env, run_episode
 from drl.off_policy import one_hot
-from drl.policies import Policy
+from drl.policies import ALGOS, Policy
 from drl.train import gae, main
 from leo_haps_ue_datagen.v3 import config
 from leo_haps_ue_datagen.v3.build import build
@@ -17,19 +17,21 @@ def env():
     return Env(Context(config.profile('paper_ku', slots=3, satellites=6, ues=12), 5, 'storm')._episode)
 
 
-def test_stored_log_probability_is_reproduced_and_actions_are_allowed(env):
+@pytest.mark.parametrize('algo', ['am_ppo', 'ppo', 'ppo_mask', 'ar_ppo'])
+def test_stored_log_probability_is_reproduced_and_actions_are_allowed(env, algo):
     torch.manual_seed(0)
-    policy, obs, rows = Policy(), env.reset(), []
+    policy, obs, rows = Policy(algo), env.reset(), []
     while obs is not None:
         rows.append(policy.act(env, obs))
-        assert obs['mask'][rows[-1]['a']] and rows[-1]['uf'].shape == (12, N_UE)
-        assert rows[-1]['um'][np.arange(12), rows[-1]['x']].all()
-        assert np.array_equal(env.x[env.order], rows[-1]['x'])
+        if policy.masks:
+            assert obs['mask'][rows[-1]['a']] and rows[-1]['uf'].shape == (12, N_UE)
+            assert rows[-1]['um'][np.arange(12), rows[-1]['x']].all()
+            assert np.array_equal(env.x[env.order], rows[-1]['x'])
         obs, r, info = env.step()
         assert np.isfinite(r) and 0 <= info['qoe'] <= 1 + 1e-9
     b = {k: torch.as_tensor(np.stack([row[k] for row in rows])) for k in rows[0]}
     logp, ent, _ = policy.evaluate(b)
-    assert torch.allclose(logp, b['logp'].float(), atol=1e-4)
+    assert logp.shape == (3, 13) and torch.allclose(logp, b['logp'], atol=1e-4)
     assert torch.isfinite(ent).all() and (ent >= 0).all()
 
 
@@ -88,9 +90,9 @@ def test_every_algorithm_trains_and_evaluates(tmp_path, capsys):
     c = config.profile('paper_ku', slots=6, satellites=4, ues=8)
     build(c, tmp_path / 'd' / 'batch_00', dict(train=1, validation=1, test=1), runtime=False, log=lambda *_: None)
     common = ['--data', str(tmp_path / 'd'), '--workers', '1']
-    for algo in ('am_ppo', 'ppo', 'ddpg', 'sac'):
+    for algo in ALGOS:
         main(['train', '--algo', algo, '--out', str(tmp_path / algo), '--iterations', '1', '--fragments', '2', '--steps', '4',
               '--updates', '2', '--epochs', '1', *common])
-    main(['eval', '--models', *(str(tmp_path / a / 'best.pt') for a in ('am_ppo', 'ppo', 'ddpg', 'sac')), *common])
+    main(['eval', '--models', *(str(tmp_path / a / 'best.pt') for a in ALGOS), *common])
     out = capsys.readouterr().out
-    assert all(n in out.splitlines()[-4 + i] for i, n in enumerate(('AM-PPO-SCA', 'PPO-SCA', 'DDPG-SCA', 'SAC-SCA')))
+    assert all(line.startswith(n) for line, n in zip(out.splitlines()[-len(ALGOS):], ALGOS.values()))

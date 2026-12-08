@@ -48,16 +48,14 @@ class Env:
                     glob=glob.astype(np.float32), mask=mask_a(o))
 
     def apply(self, a, nodes):
-        """Unmasked joint action (baselines): nodes[i] in {1, 2} for the i-th UE in priority order. An unavailable LEO
-        or an unreachable node gives no service."""
-        o = self.o
-        a = int(a) if a > 0 and o['bh_available'][a - 1] else 0
+        """Joint action without masks: nodes[i] in {1, 2} for the i-th UE in priority order."""
         self.begin(a)
-        for u, n in zip(self.order, nodes):
-            reach = a > 0 and (o['haps_available'][u] if n == 1 else o['leo_available'][a - 1, u])
-            self.assign(int(n) if reach else 0)
+        for n in nodes:
+            self.assign(n)
 
     def begin(self, a):
+        """Set A. An unavailable LEO (possible without masks) gives no service."""
+        a = a if a > 0 and self.o['bh_available'][a - 1] else 0
         self.a, self.prefix, self.x = int(a), [], np.zeros(self.c.ues, np.int64)
         self.bh_left = self.o['bh_capacity_bps'][a - 1] / self.req.sum() if a > 0 else 0.0
         self.time_left = 1.0
@@ -73,9 +71,12 @@ class Env:
         return f.astype(np.float32), mask_x(self.o, self.a, self.prefix, u)
 
     def assign(self, node):
-        u = self.order[len(self.prefix)]
+        """Assign the next UE. An unreachable node (possible without masks) gives no service."""
+        u, o = self.order[len(self.prefix)], self.o
+        reach = self.a > 0 and (o['haps_available'][u] if node == 1 else o['leo_available'][self.a - 1, u])
+        node = int(node) if reach else 0
         self.x[u] = node
-        self.prefix.append(int(node))
+        self.prefix.append(node)
         if node == 1:
             self.bh_left -= self.req[u] / self.req.sum()
         elif node == 2:

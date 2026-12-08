@@ -1,10 +1,11 @@
 """Train and compare AM-PPO-SCA (proposed), PPO-SCA, DDPG-SCA, SAC-SCA and masked rules.
 
   python -m drl.train train --algo am_ppo --data output/v3_paper_ku_STARLINK_20261206_24h --out runs/am_ppo
+  (ablations: --algo ppo_mask, --algo ar_ppo)
   python -m drl.train eval --data output/v3_paper_ku_STARLINK_20261206_24h --models runs/*/best.pt --out runs/test.json
 
 Every algorithm sees the same episodes, state, reward, RZF + SCA and number of slots per iteration. The model with the
-best validation reward is kept.
+best validation reward is kept, with the way of choosing actions (most likely or sampled) that reached it.
 """
 import argparse
 import json
@@ -74,12 +75,13 @@ def _rollout(job):
 
 
 def _evaluate(job):
-    name, algo, state, path = job
+    name, algo, state, greedy, path = job
     if algo is None:
         act = RULES[name]
     else:
+        torch.manual_seed(0)
         policy = _load(algo, state)
-        act = lambda env, obs: policy.act(env, obs, greedy=True)
+        act = lambda env, obs: policy.act(env, obs, greedy=greedy)
     ep = Episode(path)
     return dict(policy=name, episode=path, scenario=ep.meta['scenario'], **run_episode(Env(ep), act))
 
@@ -93,8 +95,8 @@ def episodes(data, split):
 
 
 def evaluate(pool, paths, models=(), rules=True):
-    """One row per policy and episode (the same episodes for every policy). models: (name, algo, state)."""
-    policies = [(n, None, None) for n in (RULES if rules else ())] + list(models)
+    """One row per policy and episode (the same episodes for every policy). models: (name, algo, state, greedy)."""
+    policies = [(n, None, None, None) for n in (RULES if rules else ())] + list(models)
     return pool.map(_evaluate, [(*p, path) for path in paths for p in policies], chunksize=1)
 
 
@@ -121,15 +123,15 @@ def ppo_update(policy, opt, b, args):
     for epoch in range(args.epochs):
         for idx in torch.randperm(n).split(args.minibatch):
             logp, ent, v = policy.evaluate({k: t[idx] for k, t in b.items()})
-            ratio = (logp - b['logp'][idx]).exp()
-            loss_pi = -torch.min(ratio * adv[idx], ratio.clamp(1 - args.clip, 1 + args.clip) * adv[idx]).mean()
+            ratio, g = (logp - b['logp'][idx]).exp(), adv[idx][:, None]      # one ratio and clip per decision
+            loss_pi = -torch.min(ratio * g, ratio.clamp(1 - args.clip, 1 + args.clip) * g).sum(1).mean()
             loss = loss_pi + 0.5 * (v - b['ret'][idx]).square().mean() - args.entropy * ent.mean()
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
             opt.step()
         with torch.no_grad():
-            lr = policy.evaluate(b)[0] - b['logp']
+            lr = (policy.evaluate(b)[0] - b['logp']).sum(1)
             kl = float((lr.exp() - 1 - lr).mean())
         if kl > args.kl:                         # the joint action has 1 + U parts: stop before the policy moves too far
             break
@@ -154,16 +156,18 @@ def train(args):
     with mp.get_context('spawn').Pool(args.workers, _init_worker) as pool:
         for it in range(args.iterations + 1):
             if it % args.eval_every == 0 or it == args.iterations:
-                m = table(evaluate(pool, va, [(name, args.algo, state())], rules=False))
-                print(f'validation at {it}:', end=' ')
+                st = state()
+                m = table(evaluate(pool, va, [(g, args.algo, st, g == 'most likely') for g in ('most likely', 'sampled')], rules=False))
+                print(f'{name}, validation at {it}:')
                 show(m)
-                log.append(dict(iteration=it, validation=m[name]))
-                if m[name]['reward'] > best:
-                    best = m[name]['reward']
-                    torch.save(dict(algo=args.algo, state=policy.state_dict()), out / 'best.pt')
+                mode = max(m, key=lambda g: m[g]['reward'])
+                log.append(dict(iteration=it, validation=m[mode], mode=mode))
+                if m[mode]['reward'] > best:
+                    best = m[mode]['reward']
+                    torch.save(dict(algo=args.algo, greedy=mode == 'most likely', state=policy.state_dict()), out / 'best.pt')
             if it < args.iterations:
                 t0, st = time.time(), state()
-                if args.algo in ('am_ppo', 'ppo'):
+                if args.algo not in ('ddpg', 'sac'):
                     opt.param_groups[0]['lr'] = args.lr * (1 - it / args.iterations)
                 jobs = [(args.algo, st, tr[rng.integers(len(tr))], args.steps, int(rng.integers(2**31)), args.gamma, args.lam)
                         for _ in range(args.fragments)]
@@ -208,7 +212,7 @@ def main(argv=None):
         m = torch.load(path, weights_only=True)
         name = ALGOS[m['algo']]
         models.append((name if name not in [x[0] for x in models] else f'{name} ({path})', m['algo'],
-                       {k: v.numpy() for k, v in m['state'].items()}))
+                       {k: v.numpy() for k, v in m['state'].items()}, m['greedy']))
     with mp.get_context('spawn').Pool(args.workers, _init_worker) as pool:
         rows = evaluate(pool, episodes(args.data, args.split), models)
     show(table(rows))
