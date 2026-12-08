@@ -93,6 +93,18 @@ def test_every_algorithm_trains_and_evaluates(tmp_path, capsys):
     for algo in ALGOS:
         main(['train', '--algo', algo, '--out', str(tmp_path / algo), '--iterations', '1', '--fragments', '2', '--steps', '4',
               '--updates', '2', '--epochs', '1', *common])
+    main(['train', '--algo', 'am_ppo', '--init-rule', '--out', str(tmp_path / 'init'), '--iterations', '1', '--fragments', '2', '--steps', '4', *common])
+    main(['eval', '--models', str(tmp_path / 'init' / 'best.pt'), *common])
+    assert 'AM-PPO-SCA + rule init' in capsys.readouterr().out
     main(['eval', '--models', *(str(tmp_path / a / 'best.pt') for a in ALGOS), *common])
     out = capsys.readouterr().out
     assert all(line.startswith(n) for line, n in zip(out.splitlines()[-len(ALGOS):], ALGOS.values()))
+
+
+@pytest.mark.parametrize('algo', ['am_ppo', 'ppo'])
+def test_policy_follows_a_given_action(env, algo):
+    obs = env.reset()
+    RULES['HAPS-first, max capacity'](env, obs)
+    a, x = env.a, env.x.copy()
+    row = Policy(algo).act(env, obs, follow=(a, x[env.order]))
+    assert env.a == a == row['a'] and np.array_equal(env.x, x) and np.array_equal(row['x'], x[env.order])

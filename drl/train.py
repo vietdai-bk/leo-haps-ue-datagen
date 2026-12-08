@@ -1,7 +1,7 @@
 """Train and compare AM-PPO-SCA (proposed), PPO-SCA, DDPG-SCA, SAC-SCA and masked rules.
 
   python -m drl.train train --algo am_ppo --data output/v3_paper_ku_STARLINK_20261206_24h --out runs/am_ppo
-  (ablations: --algo ppo_mask, --algo ar_ppo)
+  (ablations: --algo ppo_mask, --algo ar_ppo; --init-rule: imitate a rule before PPO)
   python -m drl.train eval --data output/v3_paper_ku_STARLINK_20261206_24h --models runs/*/best.pt --out runs/test.json
 
 Every algorithm sees the same episodes, state, reward, RZF + SCA and number of slots per iteration. The model with the
@@ -74,6 +74,40 @@ def _rollout(job):
     return batch, float(np.mean(rewards))
 
 
+INIT_RULE = 'HAPS-first, max capacity'            # best rule on the validation episodes
+
+
+def _demonstrate(job):
+    """INIT_RULE on one training episode, as PPO transitions with discounted returns."""
+    algo, state, path, gamma = job
+    policy, env = _load(algo, state), Env(Episode(path))
+    obs, rows, rewards, rng = env.reset(), [], [], np.random.default_rng(0)
+    while obs is not None:
+        RULES[INIT_RULE](env, obs)
+        rows.append(policy.act(env, obs, follow=(env.a, env.x[env.order].copy())))
+        obs, r, _ = env.step()
+        rewards.append(r)
+        if obs is not None and rng.random() < 0.5:       # else the policy copies the previous LEO instead of the rule
+            env.prev = (int(rng.choice(np.flatnonzero(obs['mask']))), env.prev[1])
+            obs = env._observe()
+    batch = {k: np.stack([row[k] for row in rows]) for k in rows[0] if k not in ('v', 'logp')}
+    return dict(batch, ret=gae(rewards, np.zeros(len(rewards) + 1), gamma, 1.0).astype(np.float32))
+
+
+def imitate(policy, opt, demos, args):
+    """Fit the policy to the rule's actions and the value to its returns."""
+    b = {k: torch.as_tensor(np.concatenate([d[k] for d in demos])) for k in demos[0]}
+    for _ in range(args.init_epochs):
+        for idx in torch.randperm(len(b['a'])).split(args.minibatch):
+            logp, _, v = policy.evaluate({k: t[idx] for k, t in b.items()})
+            loss = -logp.sum(1).mean() + 0.5 * (v - b['ret'][idx]).square().mean()
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(policy.parameters(), 0.5)
+            opt.step()
+    print(f'imitation of "{INIT_RULE}": {len(b["a"])} slots, final -log pi {-logp.sum(1).mean().item():.3f}', flush=True)
+
+
 def _evaluate(job):
     name, algo, state, greedy, path = job
     if algo is None:
@@ -123,8 +157,8 @@ def ppo_update(policy, opt, b, args):
     for epoch in range(args.epochs):
         for idx in torch.randperm(n).split(args.minibatch):
             logp, ent, v = policy.evaluate({k: t[idx] for k, t in b.items()})
-            ratio, g = (logp - b['logp'][idx]).exp(), adv[idx][:, None]      # one ratio and clip per decision
-            loss_pi = -torch.min(ratio * g, ratio.clamp(1 - args.clip, 1 + args.clip) * g).sum(1).mean()
+            ratio, g = (logp - b['logp'][idx]).sum(1).exp(), adv[idx]
+            loss_pi = -torch.min(ratio * g, ratio.clamp(1 - args.clip, 1 + args.clip) * g).mean()
             loss = loss_pi + 0.5 * (v - b['ret'][idx]).square().mean() - args.entropy * ent.mean()
             opt.zero_grad()
             loss.backward()
@@ -154,6 +188,8 @@ def train(args):
     state = lambda: {k: v.numpy().copy() for k, v in policy.state_dict().items()}
     best, log = -np.inf, []
     with mp.get_context('spawn').Pool(args.workers, _init_worker) as pool:
+        if args.init_rule:
+            imitate(policy, opt, pool.map(_demonstrate, [(args.algo, state(), p, args.gamma) for p in tr], chunksize=1), args)
         for it in range(args.iterations + 1):
             if it % args.eval_every == 0 or it == args.iterations:
                 st = state()
@@ -164,7 +200,7 @@ def train(args):
                 log.append(dict(iteration=it, validation=m[mode], mode=mode))
                 if m[mode]['reward'] > best:
                     best = m[mode]['reward']
-                    torch.save(dict(algo=args.algo, greedy=mode == 'most likely', state=policy.state_dict()), out / 'best.pt')
+                    torch.save(dict(algo=args.algo, init_rule=args.init_rule, greedy=mode == 'most likely', state=policy.state_dict()), out / 'best.pt')
             if it < args.iterations:
                 t0, st = time.time(), state()
                 if args.algo not in ('ddpg', 'sac'):
@@ -200,17 +236,21 @@ def main(argv=None):
     ap.add_argument('--clip', type=float, default=0.2, help='PPO')
     ap.add_argument('--kl', type=float, default=0.03, help='PPO')
     ap.add_argument('--entropy', type=float, default=1e-3, help='PPO')
+    ap.add_argument('--init-rule', action='store_true', help=f'PPO algorithms: first imitate the rule "{INIT_RULE}"')
+    ap.add_argument('--init-epochs', type=int, default=40)
     ap.add_argument('--updates', type=int, default=100, help='DDPG / SAC: gradient steps per iteration')
     ap.add_argument('--buffer', type=int, default=50000, help='DDPG / SAC: replay size in slots')
     ap.add_argument('--eval-every', type=int, default=20)
     ap.add_argument('--val-episodes', type=int, default=6)
     args = ap.parse_args(argv)
+    if args.init_rule and args.algo in ('ddpg', 'sac'):
+        ap.error('--init-rule is for the PPO algorithms')
     if args.mode == 'train':
         return train(args)
     models = []
     for path in args.models:
         m = torch.load(path, weights_only=True)
-        name = ALGOS[m['algo']]
+        name = ALGOS[m['algo']] + (' + rule init' if m['init_rule'] else '')
         models.append((name if name not in [x[0] for x in models] else f'{name} ({path})', m['algo'],
                        {k: v.numpy() for k, v in m['state'].items()}, m['greedy']))
     with mp.get_context('spawn').Pool(args.workers, _init_worker) as pool:

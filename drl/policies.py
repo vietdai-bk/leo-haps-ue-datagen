@@ -90,13 +90,14 @@ class Policy(nn.Module):
         return logp, entropy(la) + entropy(lx).sum(1), self.value(ctx).squeeze(-1)
 
     @torch.no_grad()
-    def act(self, env, obs, greedy=False):
-        """Choose A and X for the current slot and set them in env; returns the transition."""
+    def act(self, env, obs, greedy=False, follow=None):
+        """Choose A and X for the current slot and set them in env; returns the transition.
+        follow = (a, nodes in priority order): take this action instead (imitation of a rule)."""
         pick = (lambda lp: lp.argmax(-1)) if greedy else (lambda lp: torch.distributions.Categorical(logits=lp).sample())
         t = {k: torch.as_tensor(v)[None] for k, v in obs.items()}
         if not (self.conditioned or self.masks):
             la, lx, ctx = self.independent(t)
-            a, x = pick(la[0]), pick(lx[0])
+            a, x = (pick(la[0]), pick(lx[0])) if follow is None else map(torch.as_tensor, follow)
             env.apply(int(a), x.numpy())
             logp = torch.cat([la[0, a][None], lx[0].gather(1, x[:, None]).squeeze(1)])
             return dict(obs, a=int(a), x=x.numpy(), logp=logp.numpy(), v=float(self.value(ctx)))
@@ -105,11 +106,11 @@ class Policy(nn.Module):
             t['mask'] = torch.as_tensor(obs['mask'])[None]
         e, ctx = self.encode(t['leo'], t['ue'], t['glob'])
         la = masked(self.leo_logits(e, ctx), t['mask'])[0]
-        a = int(pick(la))
+        a = int(pick(la)) if follow is None else follow[0]
         z = (torch.cat([self.chosen(e, torch.tensor([a])), ctx], -1) if self.conditioned else ctx)[0]
         env.begin(a)
         uf, um, xs, logp = [], [], [], [float(la[a])]
-        for _ in range(env.c.ues):
+        for i in range(env.c.ues):
             f, m = env.ue()
             if not self.masks:
                 m = np.array([False, True, True])
@@ -117,7 +118,7 @@ class Policy(nn.Module):
             if m.sum() > 1:
                 g = torch.as_tensor(f if self.conditioned else f[:N_STATIC])
                 lx = masked(self.ue_head(torch.cat([g, z])), torch.as_tensor(m))
-                x = int(pick(lx))
+                x = int(pick(lx)) if follow is None else int(follow[1][i])
                 lp = float(lx[x])
             env.assign(x)
             uf.append(f), um.append(m), xs.append(x), logp.append(lp)

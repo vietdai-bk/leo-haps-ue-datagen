@@ -142,9 +142,9 @@ Reward, with H_BH = 1 when the backhaul LEO changes and H_UE the share of UEs th
 | Ablations | PPO-SCA with the masks (`ppo_mask`); AM-PPO-SCA without masks (`ar_ppo`) |
 | Rules (masked) | HAPS-first or LEO-first with the largest backhaul; enough capacity, then longest remaining service time; keep the LEO until it is lost |
 
-All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration. PPO clips the probability ratio of
-each decision (A and every UE) separately. Validation tries the most likely and sampled actions and keeps the better way
-for the test. `paper_ku` uses lambda_critical = 2, lambda_bh_ho = 1, lambda_ue_ho = 0.1.
+All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration. Validation tries the most likely and sampled actions and keeps the better way
+for the test. `paper_ku` uses lambda_critical = 2, lambda_bh_ho = lambda_ue_ho = 0.1.
+`--init-rule` (PPO algorithms) first imitates the rule HAPS-first with the largest backhaul, then continues with PPO.
 
 ## Scenario (profile `datagen_sband`)
 

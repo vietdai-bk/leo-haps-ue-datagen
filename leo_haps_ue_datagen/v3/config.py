@@ -182,8 +182,7 @@ PROFILES['paper_ku'] = replace(PROFILES['datagen_sband'], profile='paper_ku', le
                                gas_zenith_db=0.15, cloud_coeff_db_m2_kg=0.08, rain_k=0.024,
                                environment='los', sf_los_db=0.0, nx=8, ny=8, haps_peak_gain_db=24.0,
                                sensing_rx_gain_db=24.0, sensing_pulses=4096,
-                               rate_c_bps=20e6, rate_i_bps=13e6, rate_n_bps=6.5e6,
-                               lambda_bh_ho=1.0)   # reward units: ~0.5 s of full service lost for FSO re-pointing
+                               rate_c_bps=20e6, rate_i_bps=13e6, rate_n_bps=6.5e6)
 
 
 def profile(name, **overrides):
