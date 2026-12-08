@@ -113,25 +113,35 @@ from `datagen_sband` below:
 | LEO-UE | Ku band, 12 GHz, UE terminal 30 dBi, rain and cloud loss (the weather scenarios matter) |
 | HAPS-UE | 2 GHz, free-space loss, always line of sight; Rician K = 5 small-scale fading for the MU-MIMO channel |
 | HAPS array | 8 x 8, 24 dBi; sensing with 4096 pulses (41 ms dwell), HAPS only |
-| Demand | critical / important / normal 15 / 10 / 5 Mbps, x U(0.8, 1.2) per UE |
+| Demand | critical / important / normal 20 / 13 / 6.5 Mbps, x U(0.8, 1.2) per UE |
 
 Constraints in the masks and the solver (all profiles): one available LEO per slot (C2), every reachable UE has one node
 (C3), shared HAPS power (C5), backhaul capacity (C7, also inside the SCA). If a critical UE on the HAPS would miss its
 rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are assumptions, not values from a standard.
 
-## Train AM-PPO-SCA (`drl/`)
+## Train and compare AM-PPO-SCA (`drl/`)
 
 ```bash
 .venv/bin/pip install -r requirements-drl.txt      # adds PyTorch
-.venv/bin/python -m drl.am_ppo train --data output/v3_paper_ku_STARLINK_20261206_24h --out runs/am_ppo
-.venv/bin/python -m drl.am_ppo eval  --data output/v3_paper_ku_STARLINK_20261206_24h --model runs/am_ppo/best.pt --split test
+D=output/v3_paper_ku_STARLINK_20261206_24h
+for a in am_ppo ppo ddpg sac; do .venv/bin/python -m drl.train train --algo $a --data $D --out runs/$a; done
+.venv/bin/python -m drl.train eval --data $D --models runs/*/best.pt --split test --out runs/test.json
 ```
 
-One slot is one step ([`drl/env.py`](drl/env.py)): the agent chooses the LEO (A), then assigns the UEs one by one in priority
-order (X), each choice masked and conditioned on A and the UEs assigned before; RZF + SCA then set the powers (P).
-Reward: `(1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall`, the weighted QoE objective with C1 as a penalty.
-Handovers and sensing are reported, not rewarded. `eval` also runs three masked rules on the same episodes (HAPS-first or
-LEO-first with the largest backhaul; enough capacity, then the longest remaining service time).
+On Colab, run [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) in the session that generated the data.
+
+One slot is one step ([`drl/env.py`](drl/env.py)): choose the LEO (A), assign the UEs (X), then RZF + SCA set the powers (P).
+Reward, with H_BH = 1 when the backhaul LEO changes and H_UE the share of UEs that change their serving node:
+
+`(1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall - lambda_bh_ho H_BH - lambda_ue_ho H_UE`
+
+| Algorithm | A and X |
+|---|---|
+| AM-PPO-SCA (proposed) | autoregressive: each UE given A and the UEs assigned before; resource-aware masks |
+| PPO-SCA, DDPG-SCA, SAC-SCA | independent choices given the state, no masks; an infeasible choice gives no service |
+| Rules (masked) | HAPS-first or LEO-first with the largest backhaul; enough capacity, then longest remaining service time; keep the LEO until it is lost |
+
+All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration.
 
 ## Scenario (profile `datagen_sband`)
 

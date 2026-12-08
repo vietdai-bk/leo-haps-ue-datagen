@@ -3,9 +3,12 @@ import pytest
 
 torch = pytest.importorskip('torch')
 
-from drl.am_ppo import Policy, gae
 from drl.env import N_UE, RULES, Env, run_episode
+from drl.off_policy import one_hot
+from drl.policies import Policy
+from drl.train import gae, main
 from leo_haps_ue_datagen.v3 import config
+from leo_haps_ue_datagen.v3.build import build
 from leo_haps_ue_datagen.v3.context import Context
 
 
@@ -46,3 +49,48 @@ def test_gae_without_smoothing_is_the_td_error():
 def test_rules_run(env):
     for act in RULES.values():
         assert np.isfinite(run_episode(env, act)['reward'])
+
+
+def test_unmasked_action_to_an_unavailable_leo_gives_no_service(env):
+    env.reset()
+    down = np.flatnonzero(~env.o['bh_available'])
+    env.o = dict(env.o, bh_available=np.zeros_like(env.o['bh_available'])) if not down.size else env.o
+    env.apply(int(down[0]) + 1 if down.size else 1, np.ones(12, int))
+    assert env.a == 0 and not env.x.any()
+
+
+def test_handover_penalty(env):
+    def second_reward(keep):
+        env.reset()
+        a = int(np.argmax(env.o['bh_capacity_bps'])) + 1
+        env.apply(a, np.ones(12, int))
+        env.step()
+        prev = env.prev
+        env.prev = prev if keep else (0, prev[1] * 0)
+        env.apply(a, np.ones(12, int))
+        return env.step()[1:]
+    (r1, i1), (r0, i0) = second_reward(True), second_reward(False)
+    c = env.c
+    cost = lambda i: c.lambda_bh_ho * i['bh_handover'] + c.lambda_ue_ho * i['ue_handover']
+    assert i1['bh_handover'] == 0 and cost(i0) > cost(i1)
+    assert r1 - r0 == pytest.approx(cost(i0) - cost(i1))
+
+
+def test_one_hot_passes_the_gradient():
+    logits = torch.tensor([[0.0, 1.0, 2.0]], requires_grad=True)
+    y = one_hot(torch.log_softmax(logits, -1), False)
+    assert torch.allclose(y.detach(), torch.tensor([[0.0, 0.0, 1.0]]), atol=1e-6)
+    y[0, 2].backward()
+    assert logits.grad.abs().sum() > 0
+
+
+def test_every_algorithm_trains_and_evaluates(tmp_path, capsys):
+    c = config.profile('paper_ku', slots=6, satellites=4, ues=8)
+    build(c, tmp_path / 'd' / 'batch_00', dict(train=1, validation=1, test=1), runtime=False, log=lambda *_: None)
+    common = ['--data', str(tmp_path / 'd'), '--workers', '1']
+    for algo in ('am_ppo', 'ppo', 'ddpg', 'sac'):
+        main(['train', '--algo', algo, '--out', str(tmp_path / algo), '--iterations', '1', '--fragments', '2', '--steps', '4',
+              '--updates', '2', '--epochs', '1', *common])
+    main(['eval', '--models', *(str(tmp_path / a / 'best.pt') for a in ('am_ppo', 'ppo', 'ddpg', 'sac')), *common])
+    out = capsys.readouterr().out
+    assert all(n in out.splitlines()[-4 + i] for i, n in enumerate(('AM-PPO-SCA', 'PPO-SCA', 'DDPG-SCA', 'SAC-SCA')))

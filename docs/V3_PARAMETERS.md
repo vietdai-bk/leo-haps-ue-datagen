@@ -3,7 +3,7 @@
 Values are read from `leo_haps_ue_datagen/v3/config.py` (`PROFILES['datagen_sband']`) and
 `leo_haps_ue_datagen/v3/batches.py`. The **Check** column marks choices worth reviewing.
 `research_ku` values are given where the two profiles differ. The paper uses `paper_ku`: see the README for its
-differences (Ku-band LEO-UE with weather loss, free-space HAPS-UE, 8 x 8 array, 15 / 10 / 5 Mbps).
+differences (Ku-band LEO-UE with weather loss, free-space HAPS-UE, 8 x 8 array, 20 / 13 / 6.5 Mbps).
 
 ## 1. Run and orbit
 

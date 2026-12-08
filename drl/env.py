@@ -4,15 +4,15 @@ Order of a step (slides, steps 1-6; sensing stays on the HAPS, so there is no se
   A   env.mask_leo() -> choose the LEO a                               (C2)
   X   env.begin(a), then for each UE in priority order env.ue() -> (features, mask), env.assign(node)   (C3)
   P   env.step(): RZF directions + SCA powers                          (C1, C5, C7), then the reward
-Reward: (1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall, i.e. the objective with C1 as a penalty.
-Handovers and sensing are reported in info, not rewarded.
+Reward: (1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall (C1) - lambda_bh_ho H_BH - lambda_ue_ho H_UE,
+with H_BH = 0.5 sum_s |a_s(t) - a_s(t-1)| and H_UE the share of UEs that change their serving node.
 """
 import numpy as np
 
 from leo_haps_ue_datagen.v3.dataset_loader import mask_a, mask_x, slot_reward, ue_order
 from leo_haps_ue_datagen.v3.rzf_sca import solve_slot
 
-N_LEO, N_UE, N_GLOBAL = 6, 15, 4          # feature sizes
+N_LEO, N_STATIC, N_UE, N_GLOBAL = 6, 9, 16, 4       # feature sizes; N_STATIC: UE features known before A
 
 
 class Env:
@@ -39,11 +39,23 @@ class Env:
         norm = np.linalg.norm(h, axis=1)
         self.corr = np.abs(h.conj() @ h.T) / np.outer(norm, norm)                                # beam overlap of UE pairs
         self.ue_static = np.column_stack([np.eye(3)[o['ue_class']], self.req / 20e6,
-                                          np.log10(norm ** 2 / o['haps_noise_w']) / 5, np.eye(3)[x0]])
+                                          np.log10(norm ** 2 / o['haps_noise_w']) / 5, np.eye(3)[x0],
+                                          self.share[np.asarray(o['bh_available'], bool)].mean(axis=0)
+                                          if np.any(o['bh_available']) else np.ones(c.ues)])
         glob = np.array([demand / 500e6, cap.max() / demand, np.sum(o['sensing_required_w']) / c.haps_power_w,
                          self.share[o['bh_available']].sum(axis=1).min() if o['bh_available'].any() else 2.0])
         return dict(leo=leo.astype(np.float32), ue=self.ue_static[self.order].astype(np.float32),
                     glob=glob.astype(np.float32), mask=mask_a(o))
+
+    def apply(self, a, nodes):
+        """Unmasked joint action (baselines): nodes[i] in {1, 2} for the i-th UE in priority order. An unavailable LEO
+        or an unreachable node gives no service."""
+        o = self.o
+        a = int(a) if a > 0 and o['bh_available'][a - 1] else 0
+        self.begin(a)
+        for u, n in zip(self.order, nodes):
+            reach = a > 0 and (o['haps_available'][u] if n == 1 else o['leo_available'][a - 1, u])
+            self.assign(int(n) if reach else 0)
 
     def begin(self, a):
         self.a, self.prefix, self.x = int(a), [], np.zeros(self.c.ues, np.int64)
@@ -81,7 +93,8 @@ class Env:
         info = dict(objective=float(w @ q) / c.ues, qoe=float(w @ q / w.sum()), critical_ok=float(np.mean(q[crit] > 1 - 1e-5)),
                     bh_handover=terms['handover_bh'], ue_handover=terms['handover_ue'], sensing_on=float(np.mean(p_sen > 0)),
                     sca=float(sol['path'] == 'sca'))
-        reward = info['objective'] - c.lambda_critical * short
+        reward = info['objective'] - c.lambda_critical * short \
+            - c.lambda_bh_ho * terms['handover_bh'] - c.lambda_ue_ho * terms['handover_ue']
         self.prev = (a, x)
         self.t += 1
         return (self._observe() if self.t < c.slots else None), reward, info
@@ -103,6 +116,12 @@ def rule_policy(backhaul, first):
         if not np.any(o['bh_available']):
             return associate(env, 0)
         best = int(np.argmax(o['bh_capacity_bps'])) + 1
+        if backhaul == 'keep':                     # stay until the LEO is lost, then the longest remaining service time
+            a0 = env.prev[0] if env.prev else 0
+            if not (a0 > 0 and o['bh_available'][a0 - 1]):
+                a0 = int(np.argmax(np.where(o['bh_available'], o['bh_rst_oracle_s'], -1))) + 1
+            associate(env, a0)
+            return
         if backhaul == 'rst':                      # enough capacity first, then the longest remaining service time
             rst = np.where(o['bh_available'], o['bh_rst_oracle_s'], -1)
             for a in np.argsort(-rst)[:int(np.sum(o['bh_available']))] + 1:
@@ -113,7 +132,7 @@ def rule_policy(backhaul, first):
 
 
 RULES = {'HAPS-first, max capacity': rule_policy('max', 1), 'LEO-first, max capacity': rule_policy('max', 2),
-         'LEO-first, capacity then RST': rule_policy('rst', 2)}
+         'LEO-first, capacity then RST': rule_policy('rst', 2), 'LEO-first, keep until lost': rule_policy('keep', 2)}
 
 
 def run_episode(env, act):
