@@ -85,7 +85,7 @@ per-slot network state with full channel vectors.
 ## Other commands
 
 ```bash
-.venv/bin/python -m pytest tests                                   # tests
+PYTHONPATH= .venv/bin/python -m pytest tests                        # tests (empty PYTHONPATH keeps ROS plugins out)
 .venv/bin/python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic  # code vs parameter registry
 .venv/bin/python -m leo_haps_ue_datagen.v3.batches --help          # batch options
 ```
@@ -126,6 +126,12 @@ rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are ass
 D=output/v3_paper_ku_STARLINK_20261206_24h
 for a in am_ppo ppo ddpg sac ppo_mask ar_ppo; do .venv/bin/python -m drl.train train --algo $a --data $D --out runs/$a; done
 .venv/bin/python -m drl.train eval --data $D --models runs/*/best.pt --split test --out runs/test.json
+```
+
+Mini trial, as in [`docs/MINI_TRIAL_REPORT.md`](docs/MINI_TRIAL_REPORT.md) (36 episodes of 300 slots; results in `runs/mini/test.txt`):
+
+```bash
+scripts/mini_trial.sh            # WORKERS=4 scripts/mini_trial.sh on a smaller machine; rerun to resume
 ```
 
 On Colab, run [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) in the session that generated the data.
