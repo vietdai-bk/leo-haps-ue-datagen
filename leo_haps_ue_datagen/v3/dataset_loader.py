@@ -17,10 +17,10 @@ import numpy as np
 from leo_haps_ue_datagen.v3 import config as config_mod
 
 # Per-slot state used by masks / heuristic / allocator. Arrays with a leading T axis are sliced at t.
-SLOT_FIELDS = ('bh_available', 'bh_capacity_bps', 'haps_available', 'haps_csi', 'haps_noise_w',
+SLOT_FIELDS = ('bh_available', 'bh_capacity_bps', 'bh_rst_oracle_s', 'haps_available', 'haps_csi', 'haps_noise_w',
                'leo_available', 'leo_full_rate_bps', 'required_rate_bps', 'ue_class', 'sensing_target_ue',
                'sensing_coupling_gain', 'sensing_required_w', 'sensing_feasible', 'sensing_snr_per_w')
-TIME_FIELDS = {'bh_available', 'bh_capacity_bps', 'haps_available', 'haps_csi', 'leo_available',
+TIME_FIELDS = {'bh_available', 'bh_capacity_bps', 'bh_rst_oracle_s', 'haps_available', 'haps_csi', 'leo_available',
                'leo_full_rate_bps', 'required_rate_bps', 'sensing_coupling_gain', 'sensing_required_w',
                'sensing_feasible', 'sensing_snr_per_w'}
 
@@ -59,19 +59,31 @@ def ue_order(o):
 
 
 def mask_a(o):
-    return np.concatenate([[True], np.asarray(o['bh_available'], bool)])
+    """C2: exactly one available LEO; index 0 (none) only when no LEO is available."""
+    ok = np.asarray(o['bh_available'], bool)
+    return np.concatenate([[not ok.any()], ok])
 
 
 def mask_x(o, a, prefix, u):
-    """Allowed association of UE u given backhaul choice a and the choices of UEs earlier in ue_order."""
+    """Allowed association of UE u given backhaul choice a and the choices of UEs earlier in ue_order.
+    Connectable nodes whose remaining resource (backhaul capacity / LEO time) carries the whole demand of u; if none
+    does, every connectable node (partial rate). C3: outage only for a UE that no node can reach."""
     n_haps = sum(1 for x in prefix if x == 1)
     haps_ok = a > 0 and bool(o['haps_available'][u]) and n_haps < o['c'].max_streams
     leo_ok = a > 0 and bool(o['leo_available'][a - 1, u])
-    return np.array([True, haps_ok, leo_ok])
+    if a > 0:
+        req, full = np.asarray(o['required_rate_bps'], float), o['leo_full_rate_bps'][a - 1]
+        before, chosen = ue_order(o)[:len(prefix)], np.asarray(prefix, int)
+        on_h, on_l = before[chosen == 1], before[chosen == 2]
+        haps_fits = haps_ok and req[u] <= o['bh_capacity_bps'][a - 1] - req[on_h].sum()
+        leo_fits = leo_ok and req[u] / full[u] <= 1 - (req[on_l] / full[on_l]).sum()
+        if haps_fits or leo_fits:
+            haps_ok, leo_ok = haps_fits, leo_fits
+    return np.array([not (haps_ok or leo_ok), haps_ok, leo_ok])
 
 
 def sensing_power(o):
-    """Sensing is critical and served first: each feasible target gets exactly its minimum power, cheapest
+    """Nominal sensing power (rzf_sca defers targets when critical UEs would miss their rate): each feasible target gets exactly its minimum power, cheapest
     targets first, while the total stays within the sensing cap; a target that does not fit gets 0 (outage)."""
     req = np.asarray(o['sensing_required_w'], float)
     ok = np.asarray(o['sensing_feasible'], bool)

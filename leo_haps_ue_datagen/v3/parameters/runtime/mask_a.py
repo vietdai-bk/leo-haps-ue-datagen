@@ -1,4 +1,4 @@
-"""[True,V_BH] (no-LEO fallback included)."""
+"""[no LEO available,V_BH] (C2: exactly one LEO when any is available)."""
 if __name__ == "__main__" and not __package__:
     import sys
     from pathlib import Path

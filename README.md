@@ -30,9 +30,9 @@ This writes exactly 3 batches × 96 episodes (288 × 300 s, ~19 GB, ~30–45 min
 **On Google Colab:** open
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/vietdai-bk/leo-haps-ue-datagen/blob/main/notebooks/run_v3_on_colab.ipynb)
 [`notebooks/run_v3_on_colab.ipynb`](notebooks/run_v3_on_colab.ipynb) and choose Runtime → Run all. The notebook generates the
-best day of the TLE file (the `--hours 24` run above), then checks that the 288 episodes cover the 24 h without gaps and
-contain no NaN/Inf. Settings are in the second cell (`TLE`, `SAVE_TO_DRIVE`, `DOWNLOAD_ZIP`). The day (~19 GB) does
-not fit in a free 15 GB Google Drive; after a disconnect, run the generation cell again to resume.
+best day of the TLE file (the `--hours 24` run above, with `--profile paper_ku`), then checks that the 288 episodes cover the 24 h without gaps and
+contain no NaN/Inf. Settings are in the second cell (`TLE`, `SAVE_TO_DRIVE`, `DOWNLOAD_ZIP`). The day (~12 GB)
+needs a nearly empty free 15 GB Google Drive; after a disconnect, run the generation cell again to resume.
 Then, in the same session, [`notebooks/check_v3_data.ipynb`](notebooks/check_v3_data.ipynb) checks the dataset:
 structure, time coverage, NaN/Inf, the availability / capacity / RST formulas, physical ranges, per-split
 statistics with plots, a visual tour of one episode (UE map, sky plot of the satellites seen from the HAPS,
@@ -85,7 +85,7 @@ per-slot network state with full channel vectors.
 ## Other commands
 
 ```bash
-.venv/bin/python -m pytest tests                                   # tests
+PYTHONPATH= .venv/bin/python -m pytest tests                        # tests (empty PYTHONPATH keeps ROS plugins out)
 .venv/bin/python leo_haps_ue_datagen/v3/audit_parameters.py --dynamic  # code vs parameter registry
 .venv/bin/python -m leo_haps_ue_datagen.v3.batches --help          # batch options
 ```
@@ -102,6 +102,55 @@ a list `0,2,5` or a range `0-8`; `--split` (`SPLIT`) sets the episodes per batch
 file's epoch and the batch number, so batches and TLE files never overlap. Output goes to
 `<out>/v3_<profile>_<TLE name>/batch_XX/` (notebook: Google Drive with `SAVE_TO_DRIVE = True`). The run stops if
 the disk is too small, and a rerun skips finished batches.
+
+## Paper profile `paper_ku`
+
+Follows the AM-PPO-SCA system model; the Colab notebook uses it (`--profile paper_ku` on the command line). Differences
+from `datagen_sband` below:
+
+| Item | `paper_ku` |
+|---|---|
+| LEO-UE | Ku band, 12 GHz, UE terminal 30 dBi, rain and cloud loss (the weather scenarios matter) |
+| HAPS-UE | 2 GHz, free-space loss, always line of sight; Rician K = 5 small-scale fading for the MU-MIMO channel |
+| HAPS array | 8 x 8, 24 dBi; sensing with 4096 pulses (41 ms dwell), HAPS only |
+| Demand | critical / important / normal 20 / 13 / 6.5 Mbps, x U(0.8, 1.2) per UE |
+
+Constraints in the masks and the solver (all profiles): one available LEO per slot (C2), every reachable UE has one node
+(C3), shared HAPS power (C5), backhaul capacity (C7, also inside the SCA). If a critical UE on the HAPS would miss its
+rate (C1), sensing targets are deferred. LEO EIRP, array size and demand are assumptions, not values from a standard.
+
+## Train and compare AM-PPO-SCA (`drl/`)
+
+```bash
+.venv/bin/pip install -r requirements-drl.txt      # adds PyTorch
+D=output/v3_paper_ku_STARLINK_20261206_24h
+for a in am_ppo ppo ddpg sac ppo_mask ar_ppo; do .venv/bin/python -m drl.train train --algo $a --data $D --out runs/$a; done
+.venv/bin/python -m drl.train eval --data $D --models runs/*/best.pt --split test --out runs/test.json
+```
+
+Mini trial, as in [`docs/MINI_TRIAL_REPORT.md`](docs/MINI_TRIAL_REPORT.md) (36 episodes of 300 slots; results in `runs/mini/test.txt`):
+
+```bash
+scripts/mini_trial.sh            # WORKERS=4 scripts/mini_trial.sh on a smaller machine; rerun to resume
+```
+
+On Colab, run [`notebooks/train_on_colab.ipynb`](notebooks/train_on_colab.ipynb) in the session that generated the data.
+
+One slot is one step ([`drl/env.py`](drl/env.py)): choose the LEO (A), assign the UEs (X), then RZF + SCA set the powers (P).
+Reward, with H_BH = 1 when the backhaul LEO changes and H_UE the share of UEs that change their serving node:
+
+`(1/U) sum_u w_u Q_u - lambda_critical * mean critical shortfall - lambda_bh_ho H_BH - lambda_ue_ho H_UE`
+
+| Algorithm | A and X |
+|---|---|
+| AM-PPO-SCA (proposed) | autoregressive: each UE given A and the UEs assigned before; resource-aware masks |
+| PPO-SCA, DDPG-SCA, SAC-SCA | independent choices given the state, no masks; an infeasible choice gives no service |
+| Ablations | PPO-SCA with the masks (`ppo_mask`); AM-PPO-SCA without masks (`ar_ppo`) |
+| Rules (masked) | HAPS-first or LEO-first with the largest backhaul; enough capacity, then longest remaining service time; keep the LEO until it is lost |
+
+All use the same state, encoders, episodes, RZF + SCA and number of slots per iteration. Validation tries the most likely and sampled actions and keeps the better way
+for the test. `paper_ku` uses lambda_critical = 2, lambda_bh_ho = lambda_ue_ho = 0.1.
+`--init-rule` (PPO algorithms) first imitates the rule HAPS-first with the largest backhaul, then continues with PPO.
 
 ## Scenario (profile `datagen_sband`)
 
